@@ -1,0 +1,5 @@
+// the sound alone, minute by minute over ten minutes and several nights (what plays differs from moment to moment): node test/voices.mjs a.wasm b.wasm
+import fs from "fs";
+const run = async (f, seed) => { const ex = (await WebAssembly.instantiate(fs.readFileSync(f), {})).instance.exports; ex._initialize(); ex.web_dm_seed(seed); ex.web_boot(); let t = 0, n = 0, v = 0, mx = 0; const N = 64;
+  for (let i = 0; i < 240 * 44100 / N; i++) { const d = ex.web_screen_draws(), a = performance.now(); ex.web_render(N); const e = performance.now() - a; if (ex.web_screen_draws() === d) { t += e; n++; const k = ex.web_t(7); v += k; if (k > mx) mx = k; } } return [t / n * 44100 / N, v / n, mx]; };
+for (const f of process.argv.slice(2)) { let a = [0, 0, 0]; for (const s of [1, 5, 9]) { let b = null; for (let q = 0; q < 2; q++) { const r = await run(f, s); if (!b || r[0] < b[0]) b = r; } a = [a[0] + b[0] / 3, a[1] + b[1] / 3, Math.max(a[2], b[2])]; } console.log(f, "ms a second " + a[0].toFixed(2) + ", voices " + a[1].toFixed(1) + " (most " + a[2] + "); on the FM-1 about " + (a[0] * 6.3).toFixed(0) + " %"); }

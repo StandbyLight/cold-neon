@@ -1,0 +1,11 @@
+{
+ "play": "play/",
+ "install": "install.html",
+ "files": "release/",
+ "older": "",
+ "robots": "",
+ "source": "https://github.com/StandbyLight/cold-neon",
+ "site": "https://standbylight.github.io/cold-neon/",
+ "back": "../index.html",
+ "backsays": "About COLD NEON"
+}
