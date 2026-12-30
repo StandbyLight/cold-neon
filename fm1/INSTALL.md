@@ -16,15 +16,13 @@ After the restart you see the logo, then the city with the name COLD NEON over i
 
 ## If something goes wrong
 
-**The installer can't find the FM-1.** Tick the box under the Install button and press Install again. The page then asks every MIDI port, whatever its name.
+**The installer can't find the FM-1.** Unplug the cable, switch the FM-1 off and on, and plug the cable in again. Close other programs that use MIDI. Then tick the box under the Install button and press Install again. The page asks every MIDI port, whatever its name.
 
-**It still can't find it.** Put the FM-1 in update mode by hand:
+**The screen stays dark during an install.** That is normal while the firmware is written. Wait until the page says something, which can take three minutes. If it stopped, plug the cable in again and press Install again.
 
-1. Hold OCT- and OCT+ together for five seconds. After two seconds the screen starts to count down.
-2. When the screen says it is in update mode, let go.
-3. Press **Install** again.
+**The FM-1 doesn't start, or the installer still can't find it.** Unplug the cable, switch the FM-1 off and on, plug the cable in again and press Install. If that doesn't help, the [Firmware Hub's rescue page](https://thefirmwarehub.com/tools/rescue/) says what to do next. It lists the programs that can repair an FM-1 no install page finds.
 
-**The firmware doesn't start.** Switch the FM-1 off and on. If it crashes twice in a row while starting, it goes into update mode by itself. Then install again.
+**Holding OCT- and OCT+ together doesn't help the installer.** After five seconds it starts the chip's rescue mode, where no install page can find the FM-1. Version 1.0.3 calls it UPDATE MODE on the screen. It also starts by itself, without any text, if the firmware crashes twice in a row while starting. To leave it, unplug the cable and switch the FM-1 off and on. If a Mac says that it can't read a disk, choose Ignore.
 
 **The USB port is set to a keyboard.** Switch the FM-1 off and on. Or press OCT- and OCT+ together, turn SELECT to USB AND MIDI and turn KNOB 1 to the left. The port is then for a computer again.
 

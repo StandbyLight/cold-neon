@@ -9,7 +9,7 @@ The installer page is Felucca's own (felucca/web/installer.html): only the versi
 import base64, hashlib, json, re, shutil, subprocess, sys
 import build as B
 HERE, FEL = B.HERE, B.FEL
-CODE = "8b1ea9a72eb855c4"      # the page's scripts, but for the package
+CODE = "17810914de35fb9c"      # the page's scripts, but for the package
 
 
 def main():
