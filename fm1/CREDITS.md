@@ -1,4 +1,4 @@
-# COLD NEON 1.0.3
+# COLD NEON 1.1.0
 
 Sound, score and picture © 2026 Standby Light, GPL-3.0-only.
 
@@ -12,5 +12,6 @@ Sound, score and picture © 2026 Standby Light, GPL-3.0-only.
 - city: a car at an intersection in Tokyo ("ShinNakanoOmekaidoLateNightNearIntersexion_4mics.wav"), by markystar, https://freesound.org/s/44616/, CC0
 - the hologram's body, as points: "Woman Base Mesh", Grab3D, grab3d.com, CC0 1.0 (LICENSES/CC0-1.0.txt, as for the four recordings)
 - fonts: Inter Tight, and in the browser version DotGothic16, both SIL OFL 1.1
+- the trailer's street and store: 3D objects from Poly Haven and OpenGameArt (CC0 1.0), people from Microsoft Rocketbox (MIT), Japanese lettering in Noto Sans CJK (SIL OFL 1.1). None of it is in the firmware. Names and licenses: art/box/README.md in the source
 
 Not affiliated with or endorsed by M-VAVE.

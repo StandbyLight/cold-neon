@@ -3,17 +3,20 @@
 void isr_timer5(void) {} void isr_alnk0(void) {}
 static const char *what; static int bad; static uint32_t t_ms, wasms;
 static void ok_(int ok, const char *s) { printf("  %s %s: %s\n", ok ? "ok  " : "FAIL", what, s); bad += !ok; }
-static uint32_t cost_over(uint32_t t) { return t < 20000 ? t % 200 < 3 ? 3100 + t / 200 % 5 * 100 : 1900 : t < 24000 ? t % 500 < 3 ? 9000 : 1900 : t > 28000 ? 3100 : 1900; } static uint32_t cost_peaks(uint32_t t) { return t % 400 < 3 ? 3000 : 1900; }
+static uint32_t cost_over(uint32_t t) { return t < 20000 ? t % 200 < 3 ? 3100 + t / 200 % 5 * 100 : 1900 : t < 24000 ? t % 500 < 3 ? 9000 : 1900 : t > 28000 ? 3100 : 1900; } static uint32_t cost_early(uint32_t t) { return au_n % 40u == 20u ? 2888u + au_n / 40u % 8u * 2u : 1900u; }
+static uint32_t cost_peaks(uint32_t t) { return t % 400 < 3 ? 3000 : 1900; }
 static void end(void) { printf("     %s: %u ms, watchdog fed at most %u ms apart, %u halves, late %u, pictures %u.%u a second\n", what, t_ms, wd_gap, au_n, st.late, st.fps10 / 10, st.fps10 % 10); if (w_err) ok_(0, "the screen was sent something wrong"); if (fl_bad) ok_(0, "the flash was written outside the update's room"); fflush(stdout); _Exit(bad != 0); }
 static uint32_t lit(void) { uint32_t k, n = 0; for (k = 0; k < 57600; k++) n += seen[k] != 0; return n; }
 static void shot(const char *f) { FILE *o = fopen(f, "wb"); int i; fprintf(o, "P6 240 240 255\n"); for (i = 0; i < 57600; i++) { unsigned v = seen[i]; unsigned char c[3] = {(unsigned char)((v >> 11) * 255 / 31), (unsigned char)((v >> 5 & 63) * 255 / 63), (unsigned char)((v & 31) * 255 / 31)}; fwrite(c, 1, 3, o); } fclose(o); }
 #define IS(x) (!strcmp(what, x))
+static void eq(int c) { cdc_in[ci_w++ % CI_N] = '='; cdc_in[ci_w++ % CI_N] = '='; cdc_in[ci_w++ % CI_N] = (uint8_t)c; }      /* (what changes something wants == before it) */
+static uint32_t q_most;      /* how many messages waited at most */
 static void stop(const char *why)
 {
     char b[160];
     if (IS("out")) { shot("build/board-out.ppm"); snprintf(b, sizeof b, "OCT- and OCT+ held: %s after %u ms, port closed, not counted as a crash", why, t_ms - 3000); ok_(!strcmp(why, "uboot") && t_ms > 7900 && t_ms < 8300 && !usb_on && !guard.pending && !guard.failed && !au_on, b); }
     else if (IS("loop")) { ok_(!strcmp(why, "uboot") && t_ms == 0 && !guard.failed && !guard.pending, "after two starts that fell, the update mode, before anything else is touched"); }
-    else if (IS("update")) { snprintf(b, sizeof b, "the installer's package is taken: %u requests, %u writes, then %s", asked, fl_writes, why); ok_(!strcmp(why, "update") && !usb_on && !guard.pending && mute, b); shot("build/board-update.ppm"); }
+    else if (IS("update")) { snprintf(b, sizeof b, "the installer's package is taken, while a music program sends its clock: %u requests, %u writes, at most %u waiting, then %s", asked, fl_writes, q_most, why); ok_(q_most < 8 && !strcmp(why, "update") && !usb_on && !guard.pending && mute, b); shot("build/board-update.ppm"); }
     else if (IS("night")) ok_(!strcmp(why, "uboot") && lamp_ == 1 && lit() > 100, "sent to the update mode while it sleeps: the screen is lit and says so");
     else if (IS("knock") || IS("computer")) ok_(!strcmp(why, "uboot") && !usb_on && !guard.pending, "sent to the update mode over USB");
     else if (IS("fall")) { ok_(!strcmp(why, "reboot") && !au_on, "a crash is shown for four seconds, then it starts again"); shot("build/board-fall.ppm"); }
@@ -30,8 +33,11 @@ static void one_ms(uint32_t t)           /* somebody at it */
     uint32_t k; char b[160]; pc_ms();
     if (IS("start")) {
         if (t == 6000) { shot("build/board-start.ppm"); snprintf(b, sizeof b, "a picture (%u of 57600 points lit), sound (peak %u of 8388607), the watchdog, the guards, the lights, the port", lit(), au_peak); ok_(lit() > 40000 && au_peak > 200000 && w_on && wd_armed == 0x0D && guards_ == 15 && locked_ && leds_on && usb_on && usb_polls > 5000 && in_ticks > 40000, b); }
+        if (t == 6001) { snprintf(b, sizeof b, "the supplies were at %u and %u, and at 7 and 15 before the second core started", rails[0], rails[1]); ok_(rails[0] == 3 && rails[1] == 11 && c1_v == 715 && rails[2] == 7 && rails[3] == 15, b); }
         if (t == 29000) ok_(guard.pending == 1, "a start counts as failed for its first half minute"); if (t == 31000) { ok_(!guard.pending && !guard.failed && !fl_writes, "then it doesn't, and nothing was written to the flash"); }
         if (t == 34000) { ok_(w_baud == 1 && w_slow, "the screen is set up at 12 MHz, then runs at 30"); snprintf(b, sizeof b, "%u.%u pictures a second", st.fps10 / 10, st.fps10 % 10); ok_(st.fps10 > 100, b); ok_(st.late == 0 && wd_gap < 500, "the sound never came late, the watchdog never waited"); end(); }
+    } else if (IS("supply")) {           /* an FM-1 whose supplies do not move: it starts all the same */
+        if (t == 6000) { ok_(rails[2] == 3 && rails[3] == 11 && lit() > 40000 && au_peak > 200000 && !st.late, "the supplies stay where they were: a picture and sound all the same"); end(); }
     } else if (IS("hands")) {
         static uint32_t good, lights_, keys_; const uint32_t i = t / 500, p = t % 500;
         if (i >= 4 && i < 18) { k = i - 4; if (p == 1) fm1_in.buttons = 1u << MATRIX[k]; if (p == 60) lights_ += fm1_led_lv[MATRIX[k]] == 64; if (p == 100) fm1_in.buttons = 0; if (p == 200) { if (!strcmp(lab.s, SAYS[k])) good++; else printf("     button %u says %s\n", k, lab.s); } if (k == 10 && p == 250) fm1_in.buttons = 1u << MATRIX[10]; if (k == 10 && p == 300) fm1_in.buttons = 0; }
@@ -45,11 +51,12 @@ static void one_ms(uint32_t t)           /* somebody at it */
         if (t == 17000) pot_ = 0; if (t == 19000) au_peak = 0; if (t == 20000) { ok_(au_peak == 0, "MASTER at nothing is silence"); pot_ = 1023; } if (t == 22000) au_peak = 0; if (t == 26000) { snprintf(b, sizeof b, "MASTER all the way: peak %.2f of 1", au_peak / 8388607.); ok_(au_peak > 100000, b); cdc.dtr = 1; cdc_in[ci_w++] = 'p'; }
         if (t == 26500) { cdc_out[co_w % CO_N] = 0; printf("     it says: %s", cdc_out); ok_(co_w > 20, "the figures over USB"); }
         if (t == 26900) ok_(w_baud == 1 && w_slow, "a newer FM-1: its screen is set up at 12 MHz and runs at 30 too");
-        if (t >= 27000 && t < 32000) { static uint32_t right; k = (t - 27000) / 1000; if (t % 1000 == 0) cdc_in[ci_w++ % CI_N] = "40312"[k]; if (t % 1000 == 900) right += w_baud == (uint32_t)("40312"[k] - '0') && lit() > 40000; if (t == 31900) { cdc_out[co_w % CO_N] = 0; ok_(right == 5, "another speed for the screen over USB, five times: each time the picture is there"); } }
+        if (t == 26900) { const char *m = "AT+GCAP\r\nATI1\r\nM105\r\nM110 N0\r\nquit\r\ndenq\r\n"; while (*m) cdc_in[ci_w++ % CI_N] = (uint8_t)*m++; } if (t == 26990) ok_(w_baud == 1 && whole && lasting && hush_at == 60, "a program that looks for a modem or a printer at the serial port changes nothing");
+        if (t >= 27000 && t < 32000) { static uint32_t right; k = (t - 27000) / 1000; if (t % 1000 == 0) eq("40312"[k]); if (t % 1000 == 900) right += w_baud == (uint32_t)("40312"[k] - '0') && lit() > 40000; if (t == 31900) { cdc_out[co_w % CO_N] = 0; ok_(right == 5, "another speed for the screen over USB, five times: each time the picture is there"); } }
         if (t == 32100) { ok_(!w_err, "never while something was on the wire"); end(); }
     } else if (IS("out")) { if (t == 3000) fm1_in.buttons = 3; if (t == 6000) shot("build/board-count.ppm"); if (t == 9500) stop("nothing"); }
     else if (IS("let go")) { static uint32_t n; if (t == 3000) fm1_in.buttons = 3; if (t == 6500) fm1_in.buttons = 0, n = lit(); if (t == 8000) { ok_(n < 15000 && lit() > 40000, "let go in the countdown: the picture is back"); end(); } }
-    else if (IS("update") || IS("cable")) { if (t == 5000) usb.ota_req = 1; if (IS("update") && t == 60000) stop("nothing"); if (IS("cable") && t == 45000) { ok_(!mute && lit() > 40000 && usb_on, "the installer goes away half way: sound and picture are back"); end(); } }
+    else if (IS("update") || IS("cable")) { if (t == 5000) usb.ota_req = 1; if (IS("update") && t > 5000) { midi_enqueue(0xF80Fu, 1); if (mi_w - mi_r > q_most) q_most = mi_w - mi_r; } if (IS("update") && t == 60000) stop("nothing"); if (IS("cable") && t == 45000) { ok_(!mute && lit() > 40000 && usb_on, "the installer goes away half way: sound and picture are back"); end(); } }
     else if (IS("knock")) { if (t == 5000) usb.uboot_req = 1; if (t == 7000) stop("nothing"); }
     else if (IS("chip")) { if (t == 5000) usb.ota_req = 1; if (t == 9000) { ok_(!fl_writes && !mute, "a flash chip it doesn't know is never written to"); ok_(w_baud == 4, "and its screen stays at 12 MHz"); end(); } }
     else if (IS("over")) {               /* halves that take longer than there is time for: one now and then, two together; then far too long ones, which can't be saved but must not stop anything */
@@ -99,14 +106,18 @@ static void one_ms(uint32_t t)           /* somebody at it */
         if (t == 9700) { M.lean = 50; fm1_in.notes = 1u << 25; } if (t == 10000) { ok_(!kt_on, "a key that can't be felt"); fm1_in.notes = 0; } if (t == 10500) { ok_(!an_clash && !st.late, "nobody else at the converter meanwhile, and no sound was late"); end(); }
     }
     else if (IS("half")) {               /* 'd': half and half, as before 0.28, and back */
-        cdc.dtr = 1; if (t == 5000 || t == 12000) cdc_in[ci_w++ % CI_N] = 'd'; if (t == 5500) ok_(!whole, "half and half"); if (t == 11500) ok_(lit() > 40000 && st.fps10 > 100, "it draws"); if (t == 16000) { ok_(whole && lit() > 40000 && st.fps10 > 100 && !w_err && !st.late, "and all of it again"); end(); }
+        cdc.dtr = 1; if (t == 5000 || t == 12000) eq('d'); if (t == 5500) ok_(!whole, "half and half"); if (t == 11500) ok_(lit() > 40000 && st.fps10 > 100, "it draws"); if (t == 16000) { ok_(whole && lit() > 40000 && st.fps10 > 100 && !w_err && !st.late, "and all of it again"); end(); }
     }
     else if (IS("peaks")) {             /* one long block now and then: no note goes, the picture stands still meanwhile; where it lasts, they go; and the three letters */
         static uint32_t was, l1; c1_look = hu_look; if (t == 3000) fm1_in.notes = 0x2491249; au_costs = t < 14000 || (t > 15500 && t < 19000) ? cost_peaks : 0;
         if (t == 14000) { snprintf(b, sizeof b, "thirty single halves of 103 %%: %u notes taken away, late %u, old sound played %u times", sheds, st.late, au_old); ok_(!sheds && !st.late && !au_old && st.over > 10, b); snprintf(b, sizeof b, "the picture is held back (seen %u times), %u times outside the sound", hu_n, hu_out); ok_(hu_n > 1000 && !hu_out && !hush, b); au_cost = 2850; }
         if (t == 15000) { snprintf(b, sizeof b, "a second of them: %u go", sheds); ok_(sheds > 0, b); au_cost = 1100; cdc.dtr = 1; cdc_in[ci_w++ % CI_N] = 'h'; }
-        if (t == 15300) { l1 = st.late; cdc_out[co_w % CO_N] = 0; printf("     it says: %s", cdc_out); cdc_in[ci_w++ % CI_N] = 'n'; was = sheds; } if (t == 15500) ok_(!lasting, "'n': as it was before"); if (t == 19000) { au_cost = 1100; ok_(sheds > was, "then single ones take notes"); cdc_in[ci_w++ % CI_N] = 'q'; }
-        if (t == 19300) { ok_(hush_at == 45, "'q': sooner"); cdc_in[ci_w++ % CI_N] = 'q'; } if (t == 19600) { ok_(!hush_at, "never"); cdc_in[ci_w++ % CI_N] = 'q'; cdc_in[ci_w++ % CI_N] = 'n'; } if (t == 20000) { ok_(hush_at == 60 && lasting && lit() > 40000 && !w_err && st.late == l1, "and back"); end(); }
+        if (t == 15300) { l1 = st.late; cdc_out[co_w % CO_N] = 0; printf("     it says: %s", cdc_out); eq('n'); was = sheds; } if (t == 15500) ok_(!lasting, "'n': as it was before"); if (t == 19000) { au_cost = 1100; ok_(sheds > was, "then single ones take notes"); eq('q'); }
+        if (t == 19300) { ok_(hush_at == 45, "'q': sooner"); eq('q'); } if (t == 19600) { ok_(!hush_at, "never"); eq('q'); eq('n'); } if (t == 20000) { ok_(hush_at == 60 && lasting && lit() > 40000 && !w_err && st.late == l1, "and back"); end(); }
+    }
+    else if (IS("early")) {              /* a half that is done in the last moment before the next is due by our own clock, which starts a little late (the interrupt had to wait): the next one is early then, and not hopelessly late */
+        static uint32_t o0, l0; if (t == 3000) au_wait = 12, au_costs = cost_early, o0 = au_old, l0 = st.late;
+        if (t == 23000) { snprintf(b, sizeof b, "halves of 2888 to 2902 us of 2901, the interrupt 12 us late: old sound played %u times, late %u, %u notes taken away", au_old - o0, st.late - l0, sheds); ok_(au_old == o0 && st.late == l0, b); end(); }
     }
     else if (IS("no sound")) { if (t == 5000) { ok_(lit() > 30000, "if the sound chip refuses, the rest runs, and so does the way to update"); end(); } }
 }
@@ -117,5 +128,5 @@ int main(int c, char **v)
     if (IS("loop")) guard.magic = 0x41465431u, guard.failed = 1, guard.pending = 1;
     if (IS("cable")) gone_after = 12; if (IS("hands")) fl_id = 0xB36014; if (IS("chip")) fl_id = 0x123456; if (IS("no sound")) au_err = -5;
     if (IS("fall")) { static fm1_crash_t cr = {FM1_CRASH_MAGIC, 1, 0x02001234, 8, 0x0200ABCD, 0}; irq_off_ = 1; fm1_fault(&cr); }
-    fm1_cstart(); return 0;
+    v_stuck = IS("supply"); fm1_cstart(); return 0;
 }

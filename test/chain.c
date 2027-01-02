@@ -11,7 +11,7 @@ static i32 (*src)[BLK * 2], (*A)[BLK * 2], (*B)[BLK * 2], (*C)[BLK * 2], (*D)[BL
 static u8 clean[sizeof pw];
 static void through(u32 keys, i32 (*in)[BLK * 2], i32 (*out)[BLK * 2])
 {
-    i32 b, n; memcpy(&pw, clean, sizeof pw); memset(pwl, 0, sizeof pwl); memset(pwr, 0, sizeof pwr); memset(pbl, 0, sizeof pbl); memset(pbr, 0, sizeof pbr); memset(pcl, 0, sizeof pcl); memset(pcr, 0, sizeof pcr); S.out = 0;
+    i32 b, n; memcpy(&pw, clean, sizeof pw); memset(tpa, 0, sizeof tpa); memset(tpb, 0, sizeof tpb); memset(tpc, 0, sizeof tpc); S.out = 0;
     for (b = 0; b < NB; b++) {
         if (b == CTL) punch(keys);
         for (n = 0; n < BLK; n++) busl[n] = in[b][n * 2], busr[n] = in[b][n * 2 + 1];

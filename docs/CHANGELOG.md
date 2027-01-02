@@ -2,6 +2,36 @@
 
 Each version says whether it has run on a real FM-1 or only on a computer. The versions before the first release were not public.
 
+## 1.1.0 (2027-01-01), tested on a real FM-1
+
+- New: your own chords. Play up to eight chords on the keys, or pick them from a list. The band then plays them round and round, with the instruments of whichever song is on. The menu has a page for them, YOUR CHORDS. On that page, a tap on HOME takes back the last change. CLEAR CHORDS in the menu's full list deletes all chords. Each chord can have its own length and its own instrument. When the menu is closed, the lowest keys start the chords. The chords are gone when you switch the FM-1 off.
+- New: STAY IN THIS SONG, a line in the menu's full list. The song then no longer changes by itself.
+- New: CHORD SOUND, also in the full list, picks the instrument that plays the chords.
+- New: each of the eight sounds for your keys has its own volume. Hold ENV and turn KNOB 3, or send MIDI CC 45. KEYS VOLUME, which used to be there, is still on the menu's page BAND VOLUME.
+- Changed: the eight sounds for your keys are now closer to each other in volume. The ones that start slowly, such as the choir and the reed, can now be heard even when you only tap a key.
+- Changed: when you hold OCT- and OCT+ for five seconds, the screen now says RESCUE MODE instead of UPDATE MODE, and tells you how to leave it.
+- New: on MIDI channel 16, CC 12 to 18 turn the knobs by one click.
+- Fixed: COLD NEON now raises the chip's supply voltage when it starts, as M-VAVE's own firmware and others do. At the lower voltage some FM-1s read their memory wrong while both processor cores are busy, which can cause loud noises, clicks or a crash. COLD NEON's own test FM-1 never did this.
+- Fixed: when a computer sends the FM-1's sound straight back to it over USB, the sound no longer stays very loud. COLD NEON turns the computer down until the loop dies away, which can take half a minute. The band and your keys stay as they are.
+- Fixed: the FM-1's processor very rarely gets a number wrong. In earlier versions, a wrong number could cause a loud noise. Some of these lasted until you switched the FM-1 off, and others could stop the band on one chord. COLD NEON now constantly checks the numbers its sound depends on and replaces a wrong one. You may still hear a click or a short noise.
+- Changed: the sound takes about a quarter less processor time than in 1.0.3. That leaves more of it for many keys and effects at once.
+- Changed: a frozen reverb gets quieter until it is about as loud as the band. After a loud chord it used to stay much louder.
+- Changed: the MIDI jack ignores electrical noise that isn't a MIDI message. This has only been tested with a simulated FM-1.
+- Fixed: with MIDI out on, every note was sent twice, one and a half milliseconds apart.
+- Fixed: some MIDI keyboards and programs send messages when they start that set the pitch bend range or choose a sound bank. These could turn the volume of your keys down to nothing or change ARP's time.
+- Fixed: with MIDI out on, some notes from a keyboard at the MIDI jack didn't play.
+- Fixed: when you pulled the cable of a keyboard out of the MIDI jack, a held note could go on.
+- Fixed: a music program that sends MIDI clock could stop an update.
+- Fixed: after the FM-1 had been on for more than three weeks, it no longer found a USB keyboard.
+- Fixed: a tap on ENV or LFO now also changes the notes you are holding.
+- Fixed: with ARP on, the lowest keys could start notes that were too low.
+- Fixed: after you fade the band out, an effect or PLAY brings it back from every page.
+- Fixed: a tap on HOME switches all effects off, even while you hold down an effect's key.
+- Fixed: a rare click in the sound when the processor is very busy.
+- Fixed: when the thin line under the chord's name jumped, a piece of it could stay on the screen. A wide letter such as W could lose its middle.
+- Fixed: the guides said that holding OCT- and OCT+ helps when the install page can't find the FM-1. It doesn't. They now say what does.
+- Fixed: the guides now warn about flashing light. They also say that the install page has to stay in front, and that COLD NEON has been tested on one FM-1.
+
 ## 1.0.3 (2026-12-27), tested on a real FM-1
 
 - Changed: one tap on HOME switches everything off that you left on, whichever keys you used: all effects, and now also a frozen reverb. This also works on the menu's EFFECTS page, and while a button's page is still open. The menu's list has a line for it, ALL EFFECTS.

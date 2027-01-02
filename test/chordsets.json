@@ -1,0 +1,498 @@
+[
+ {
+  "id": "A",
+  "song": 0,
+  "how": "lifts",
+  "chords": [
+   {
+    "name": "Cm7",
+    "notes": [
+     58,
+     63,
+     67,
+     72
+    ],
+    "bass": 0,
+    "sound": 3,
+    "length": 1
+   },
+   {
+    "name": "Abmaj7",
+    "notes": [
+     56,
+     63,
+     67,
+     72
+    ],
+    "bass": 8,
+    "sound": 3,
+    "length": 1
+   },
+   {
+    "name": "Ebmaj7",
+    "notes": [
+     58,
+     63,
+     67,
+     74
+    ],
+    "bass": 3,
+    "sound": 3,
+    "length": 1
+   },
+   {
+    "name": "Bb",
+    "notes": [
+     58,
+     62,
+     65,
+     70
+    ],
+    "bass": 10,
+    "sound": 1,
+    "length": 2
+   }
+  ],
+  "measured": [
+   3.68,
+   0.38,
+   6.13,
+   -0.08,
+   -21.37
+  ]
+ },
+ {
+  "id": "B",
+  "song": 1,
+  "how": "turns",
+  "chords": [
+   {
+    "name": "Fm7",
+    "notes": [
+     56,
+     63,
+     65,
+     72
+    ],
+    "bass": 5,
+    "sound": 3,
+    "length": 1
+   },
+   {
+    "name": "Dbmaj7",
+    "notes": [
+     56,
+     61,
+     65,
+     72
+    ],
+    "bass": 1,
+    "sound": 1,
+    "length": 1
+   },
+   {
+    "name": "Abmaj7",
+    "notes": [
+     56,
+     63,
+     67,
+     72
+    ],
+    "bass": 8,
+    "sound": 3,
+    "length": 1
+   },
+   {
+    "name": "Eb",
+    "notes": [
+     58,
+     63,
+     67,
+     70
+    ],
+    "bass": 3,
+    "sound": 1,
+    "length": 1
+   }
+  ],
+  "measured": [
+   2.42,
+   0.49,
+   5.11,
+   -1.91,
+   -24.03
+  ]
+ },
+ {
+  "id": "C",
+  "song": 2,
+  "how": "turns",
+  "chords": [
+   {
+    "name": "Bbmaj7",
+    "notes": [
+     58,
+     65,
+     69,
+     74
+    ],
+    "bass": 10,
+    "sound": 3,
+    "length": 1
+   },
+   {
+    "name": "Am7",
+    "notes": [
+     55,
+     64,
+     69,
+     72
+    ],
+    "bass": 9,
+    "sound": 5,
+    "length": 1
+   },
+   {
+    "name": "Dm7",
+    "notes": [
+     60,
+     62,
+     69,
+     77
+    ],
+    "bass": 2,
+    "sound": 3,
+    "length": 1
+   },
+   {
+    "name": "Gm7",
+    "notes": [
+     58,
+     65,
+     67,
+     74
+    ],
+    "bass": 7,
+    "sound": 5,
+    "length": 2
+   }
+  ],
+  "measured": [
+   3.27,
+   0.47,
+   7.05,
+   -2.16,
+   -25.0
+  ]
+ },
+ {
+  "id": "D",
+  "song": 3,
+  "how": "pairs",
+  "chords": [
+   {
+    "name": "Ebmaj7",
+    "notes": [
+     58,
+     63,
+     67,
+     74
+    ],
+    "bass": 3,
+    "sound": 1,
+    "length": 1
+   },
+   {
+    "name": "Gm7",
+    "notes": [
+     55,
+     62,
+     65,
+     70
+    ],
+    "bass": 7,
+    "sound": 1,
+    "length": 1
+   },
+   {
+    "name": "Abmaj7",
+    "notes": [
+     56,
+     63,
+     67,
+     72
+    ],
+    "bass": 8,
+    "sound": 3,
+    "length": 1
+   },
+   {
+    "name": "Abm",
+    "notes": [
+     56,
+     63,
+     68,
+     71
+    ],
+    "bass": 8,
+    "sound": 3,
+    "length": 1
+   }
+  ],
+  "measured": [
+   0.86,
+   0.43,
+   6.09,
+   1.96,
+   -24.41
+  ]
+ },
+ {
+  "id": "E",
+  "song": 4,
+  "how": "climbs",
+  "chords": [
+   {
+    "name": "Gm7",
+    "notes": [
+     58,
+     62,
+     65,
+     67
+    ],
+    "bass": 7,
+    "sound": 4,
+    "length": 1
+   },
+   {
+    "name": "C7",
+    "notes": [
+     55,
+     60,
+     64,
+     70
+    ],
+    "bass": 0,
+    "sound": 3,
+    "length": 1
+   },
+   {
+    "name": "Ebmaj7",
+    "notes": [
+     58,
+     63,
+     67,
+     74
+    ],
+    "bass": 3,
+    "sound": 4,
+    "length": 1
+   },
+   {
+    "name": "Dm7",
+    "notes": [
+     57,
+     62,
+     65,
+     72
+    ],
+    "bass": 2,
+    "sound": 1,
+    "length": 1
+   }
+  ],
+  "measured": [
+   3.52,
+   0.47,
+   5.23,
+   -0.13,
+   -29.3
+  ]
+ },
+ {
+  "id": "F",
+  "song": 5,
+  "how": "pairs",
+  "chords": [
+   {
+    "name": "Dm7",
+    "notes": [
+     57,
+     62,
+     65,
+     72
+    ],
+    "bass": 2,
+    "sound": 5,
+    "length": 1
+   },
+   {
+    "name": "Am7",
+    "notes": [
+     55,
+     60,
+     64,
+     69
+    ],
+    "bass": 9,
+    "sound": 5,
+    "length": 1
+   },
+   {
+    "name": "Fmaj7",
+    "notes": [
+     53,
+     57,
+     64,
+     72
+    ],
+    "bass": 5,
+    "sound": 2,
+    "length": 1
+   },
+   {
+    "name": "Esus4",
+    "notes": [
+     59,
+     64,
+     69,
+     71
+    ],
+    "bass": 4,
+    "sound": 2,
+    "length": 2
+   }
+  ],
+  "measured": [
+   2.42,
+   0.64,
+   7.13,
+   2.2,
+   -28.52
+  ]
+ },
+ {
+  "id": "G",
+  "song": 6,
+  "how": "turns",
+  "chords": [
+   {
+    "name": "Dbm7",
+    "notes": [
+     61,
+     68,
+     71,
+     76
+    ],
+    "bass": 1,
+    "sound": 4,
+    "length": 1
+   },
+   {
+    "name": "Abm7",
+    "notes": [
+     63,
+     68,
+     71,
+     78
+    ],
+    "bass": 8,
+    "sound": 1,
+    "length": 1
+   },
+   {
+    "name": "Emaj7",
+    "notes": [
+     64,
+     68,
+     71,
+     75
+    ],
+    "bass": 4,
+    "sound": 4,
+    "length": 1
+   },
+   {
+    "name": "B",
+    "notes": [
+     63,
+     66,
+     71,
+     78
+    ],
+    "bass": 11,
+    "sound": 1,
+    "length": 1
+   }
+  ],
+  "measured": [
+   1.32,
+   0.4,
+   3.88,
+   0.98,
+   -26.64
+  ]
+ },
+ {
+  "id": "H",
+  "song": 7,
+  "how": "lifts",
+  "chords": [
+   {
+    "name": "F#m7",
+    "notes": [
+     57,
+     64,
+     66,
+     73
+    ],
+    "bass": 6,
+    "sound": 3,
+    "length": 1
+   },
+   {
+    "name": "A",
+    "notes": [
+     57,
+     64,
+     69,
+     73
+    ],
+    "bass": 9,
+    "sound": 3,
+    "length": 1
+   },
+   {
+    "name": "Dmaj7",
+    "notes": [
+     57,
+     62,
+     66,
+     73
+    ],
+    "bass": 2,
+    "sound": 3,
+    "length": 1
+   },
+   {
+    "name": "Bm7",
+    "notes": [
+     57,
+     62,
+     66,
+     71
+    ],
+    "bass": 11,
+    "sound": 5,
+    "length": 2
+   }
+  ],
+  "measured": [
+   1.16,
+   0.48,
+   6.8,
+   0.86,
+   -21.93
+  ]
+ }
+]

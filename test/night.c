@@ -2,8 +2,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-static unsigned q_[4096], qn, room = 1, link_;
-static int out_(unsigned p) { if (!room) return 0; q_[qn++ & 4095] = p; return 1; }
+static unsigned q_[4096], qn, qroom = 1, link_;
+static int out_(unsigned p) { if (!qroom) return 0; q_[qn++ & 4095] = p; return 1; }
 #define MIDI_OUT(p) out_(p)
 #define MIDI_LINK() link_
 #include "../web/aft_web.c"
@@ -37,7 +37,7 @@ int main(void)
     /* notes out */
     web_dm_seed(4); web_boot(); go(10); memset(dn, 0, sizeof dn); ups = wrong_ = 0; mid_want = 0; notes(5); ck(!down(), "nothing goes out until it is asked for"); box_buttons(1u << B_OD); go(.6); box_buttons(1u << B_OD | 1u << B_SCL); go(.1); box_buttons(0); ck(mid_want, "OCT and SEL"); ck(M.oct == 0, "and no octave"); ons = 0; notes(60); ck(ons > 10 && down(), "it plays"); { u32 c; for (c = 0; c < 4; c++) { u32 x = 0; for (k = 0; k < qn && k < 4096; k++) x += (q_[k] >> 8 & 0xFF) == (0x90 | c); if (c != 3) ck(x > 0, "chords, tune, bass"); } }
     S.pause = 1; notes(.1); ck(!down(), "the band off lets everything go"); S.pause = 0; notes(2); ck(down(), "PLAY"); S.sl = 5; S.slT = CTL * 300; notes(1); ck(S.asleep && !down(), "asleep: nothing hangs"); box_keys(1); box_keys(0); notes(20); ck(down(), "awake");
-    room = 0; notes(10); room = 1; notes(1); { u32 c, n = 0; for (c = 0; c < NV; c++) n += outn[c] != 0; ck(down() == n && !ups, "a queue that was full: what it says is what is"); }
+    qroom = 0; notes(10); qroom = 1; notes(1); { u32 c, n = 0; for (c = 0; c < NV; c++) n += outn[c] != 0; ck(down() == n && !ups, "a queue that was full: what it says is what is"); }
     link_++; memset(dn, 0, sizeof dn); notes(20); ck(down() && !ups, "another cable: from the beginning");
     for (k = 0; k < NV && !outn[k]; k++) {} a = M.keys; box_midi(0x90 | out_ch(k), outn[k] - 1u, 90); ck(M.keys == a, "its own note comes back: not played"); box_midi(0x90 | 9, 60, 90); ck(M.keys, "somebody else's is"); notes(.5); { u32 n = 0; for (k = 0; k < 128; k++) n += dn[4][k]; ck(!n, "and doesn't go out again"); } box_midi(0x89, 60, 0); notes(1);
     box_keys(1u << 12); notes(.3); { u32 n = 0; for (k = 0; k < 128; k++) n += dn[4][k]; ck(n, "a key on the box does"); } box_keys(0); notes(8); box_buttons(1u << B_OD); notes(.6); box_buttons(1u << B_OD | 1u << B_SCL); notes(.1); box_buttons(0); notes(.1); ck(!mid_want && !down(), "OCT and SEL again: all let go"); ck(!wrong_ && !ups, "every one of them a proper note");

@@ -13,7 +13,7 @@ def btn(n, tap, hold):
     return f'<div class="bt">{cap(n)}<p class="t">{TAP}<b>{tap}</b></p><p class="h">{HOLD}<span>{hold}</span></p></div>'
 def lit(s): return s.replace("[", '<i class="lt">').replace("]", "</i>")
 # what a tap and a hold do. The words for a hold follow the pages' own titles (test/docs.py looks them up)
-B = {"FX": ("keep it ringing", "ringing while you hold"), "SEL": ("next chord", "chord length, volumes"), "ENV": ("soft, slow notes", "slow start, slow end"),
+B = {"FX": ("freeze the reverb", "only while you hold"), "SEL": ("next chord", "chord length, volumes"), "ENV": ("soft, slow notes", "slow start and end, volume"),
      "LFO": ("vibrato", "depth, speed, pressure"), "EDIT": ("new melody", "busier, keep it, volume"), "GLO": ("lightning", "pick snow, sunrise ..."),
      "HOME": ("effects off", "+ a key: effects, see back"), "SAVE": ("keep this melody", "same settings as EDIT"), "ARP": ("several notes per key", "how many, how fast"),
      "SEQ": ("play melody again", "same settings as EDIT"), "PLAY": ("band off, or on", "sleep timer"), "REC": ("passing car", "pick a train, a siren ...")}
@@ -36,7 +36,7 @@ def front():
 <div class="box"><div class="l">{left}<div class="oct"><div>{cap(OCTM)}{cap(OCTP)}</div><p>{TAP}<b>move your keys an octave</b></p><p class="r1">{HOLD}<span>OCT&minus;: the settings</span></p><p><u>both</u><span>the menu</span></p></div></div>
 <figure><img src="{PIC}" alt="The screen: a city at night, a figure of light between the houses, a red sign, a man on the walkway"><figcaption>Touch a control and the bottom line says its name.</figcaption></figure>
 <div class="rr"><div class="k4">{top}</div><div class="k12">{grid}</div></div>
-<div class="keys">{keybed(960, 138, lambda k: (0, "var(--slit)"))}<p><b>Play any key.</b> There are no wrong notes: the chords change to fit yours. Stop, and an instrument answers.</p></div></div>
+<div class="keys">{keybed(960, 138, lambda k: (0, "var(--slit)"))}<p><b>Play any key.</b> The chords change to fit your notes. Stop, and an instrument answers.</p></div></div>
 <div class="lists"><div><h2>PRESETS: songs</h2><ol>{names(SONGS)}</ol></div><div><h2>ALGORITHM: sounds for your keys</h2><ol>{names(SOUNDS)}</ol></div><div class="one"><h2>GLO: weather and light</h2><ul>{names(SKY)}</ul></div><div class="one s"><h2>REC: traffic</h2><ul>{names(PASS)}</ul></div></div></section>'''
 def effects():
     w, H = 1000, 262; p = w / 7; o = []
@@ -59,24 +59,24 @@ def lamp(level):
 def co(a, b, what, sep="+"): return f'<div class="co"><span>{a}{"<u>" + sep + "</u>" + b if b else ""}</span><p>{what}</p></div>'
 def back():
     T = f'{TURN}'
-    combos = [co(cap("GLO"), T + "SELECT", "pick an event, let go: " + ", ".join(x.lower() for x in SKY[:3]) + ", " + ", ".join(x.lower() for x in SKY[3:])), co(cap("REC"), T + "SELECT", "pick what passes: " + ", ".join(x.lower() for x in PASS)),
+    combos = [co(cap("GLO"), T + "SELECT", "pick an event, let go (the first two flash): " + ", ".join(x.lower() for x in SKY[:3]) + ", " + ", ".join(x.lower() for x in SKY[3:])), co(cap("REC"), T + "SELECT", "pick what passes: " + ", ".join(x.lower() for x in PASS)),
               co(cap("PLAY"), T + "KNOB 1", f"sleep timer, {SLEEP[1]} minutes to {SLEEP[-1] // 60} hours"),
               co(cap(OCTM), cap(OCTP), "<b>the menu:</b> SELECT turns the pages, KNOB 1 to 4 set them. Again: picture only. Again: back"),
               co(cap(OCTM), cap("SEL"), "MIDI out over USB, on or off"), co(cap(OCTM), cap("FX"), "USB port: for a computer or a keyboard"),
-              co("any button", cap("HOME"), "reset its settings, if it has any. Again: undo"), co("any page", T + "SELECT", "the next page. (GLO and REC: picks from their list)")]
-    knobs = "".join(f"<li><b>KNOB {i + 1}</b> {t}</li>" for i, t in enumerate(("how strong", "how fast", "how gradually effects start and end", "HOME alone: how slowly it fades out")))
+              co("any button", cap("HOME"), "reset its settings, if it has any. Again: undo"), co("any page", T + "SELECT", "the next page (GLO, REC: next event)")]
+    knobs = "".join(f"<li><b>KNOB {i + 1}</b> {t}</li>" for i, t in enumerate(("how strong", "how fast", "how gradually effects start and end", "how slowly the band fades out when you hold HOME alone")))
     cc = "".join(f"<tr><th>{a}</th><td>{b}</td></tr>" for a, b in CC)
     return f'''<section class="page"><header class="bk"><h1>{cap("HOME", "xl")}<u>+</u>a key</h1><p>An effect on everything you hear. <b>12 keys on the left: light. The rest: full strength.</b><br>Hold several keys to combine them. Let go of the key first, then of HOME: the music slowly returns to normal.<br><b>One hand:</b> on the menu's EFFECTS page the keys work without HOME. Tap one and it stays on.</p></header>
 {effects()}
-<div class="stay"><p><b class="r">Leave one on:</b> let go of HOME first, then the key.</p><p><b class="r">Switch it off:</b> HOME and the same key again.</p><p><b class="r">All off:</b> tap HOME, whichever keys you used. With none on, a tap lets you hear the last ones for a moment.</p><p><b class="r">Hold HOME alone:</b> the instruments fade out one after another, until only the city (and the rain) is left.</p></div>
-<div class="cols"><div><h2>Hold the first, then use the second</h2>{"".join(combos)}</div>
+<div class="stay"><p><b class="r">Leave one on:</b> let go of HOME first, then the key.</p><p><b class="r">Switch it off:</b> HOME and the same key again.</p><p><b class="r">All off:</b> tap HOME. With none on, a tap brings the last ones back for a moment.</p><p><b class="r">Hold HOME alone:</b> the instruments fade out one after another, until only the city (and the rain) is left.</p></div>
+<div class="cols"><div><h2>Hold the first, then use the second</h2>{"".join(combos)}<h2 class="gap">What happens by itself</h2><p class="n">The clock on the screen isn't the real time: it starts at 2:11 at night. After an hour it gets light for a while. On some nights it snows. The song changes too, unless STAY IN THIS SONG is on.</p></div>
 <div><h2>HOME + a knob sets the effects</h2><ul class="hk">{knobs}</ul><h2 class="gap">The red sign shows the battery</h2><div class="lamps">{lamp(100)}{lamp(60)}{lamp(20)}<p>At 8 % the hologram disappears, at 3 % the sign goes out.</p></div>
-<h2 class="gap">What happens by itself</h2><p class="n">The clock on the screen isn't the real time: it starts at 2:11 at night. After an hour it gets light for a while. On some nights it snows.</p></div>
+<h2 class="gap">Your own chords: page 3 of the menu</h2><p class="n">Press 2 to 4 keys and let go: a chord. Up to eight. <b>KNOB 1</b> which chord, <b>2</b> what to change, <b>3</b> changes it, <b>4</b> major, minor ... To delete one: KNOB 4 left past major, wait, left once more. <b>ALGORITHM</b> its instrument. <b>HOME:</b> undo. Hold: leave. With the menu closed, the lowest keys start them.</p></div>
 <div><h2>MIDI in, USB or the jack</h2><table>{cc}</table><p class="n"><b>Notes</b> play the keys. On <b>channel 16</b>, notes 0 to 11 are the buttons, FX first.</p><p class="n"><b>Out, over USB:</b> channel 1 chords, 2 melody, 3 bass, 4 bells and plucked notes (also when they play the melody) and ARP's extra notes, 5 your keys.</p><p class="n"><b>Sound over USB:</b> choose COLD NEON FM-1 as the computer's input to record it, or as its output to play through it.</p></div></div>
 <footer><span>COLD NEON {VERSION} for the M-VAVE FM-1</span><span><b>Lost?</b> Hold a button: the screen says what it does.</span><span>GPL-3.0. Not affiliated with M-VAVE.</span></footer></section>'''
 COLOR = f"""
 :root {{ --ink: #eef4f8; --dim: #b4c5d2; --line: #7fc3d8; --red: #ed5141; --hair: #37586c; --paper: #0c1d2b; --slit: #eef4f8; --ice: #8ecbf0; }}
-body, .page {{ background: {NIGHT}; }} .page {{ background: linear-gradient(rgba(6,11,20,.62), rgba(6,11,20,.80)), url({A}street.webp) 50% 30% / cover; }} .page + .page {{ background: linear-gradient(rgba(6,11,20,.80), rgba(6,11,20,.88)), url({A}street.webp) 50% 80% / cover; }}
+body, .page {{ background: {NIGHT}; }} .page {{ background: linear-gradient(rgba(6,11,20,.62), rgba(6,11,20,.80)), url({A}street.webp) 50% 30% / cover; }} .page + .page {{ background: linear-gradient(rgba(6,11,20,.86), rgba(6,11,20,.94)), url({A}street.webp) 50% 80% / cover; }}
 .box {{ background: linear-gradient(160deg, rgba(38,44,52,.94), rgba(14,18,24,.96) 60%); border-color: #5c7f92; box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }} figure img {{ border: 3px solid #05080c; box-shadow: 0 0 0 1px #5c7f92; }}
 .cap {{ background: linear-gradient(#2a3540, #131a22); border-color: #6f8fa1; }} .kn svg circle {{ fill: #11161d; }} h2 {{ color: var(--ice); font-weight: 900; font-style: italic; font-size: 13.5px; border-color: #37667e; }}
 .ttl {{ height: 76px; margin: -14px 0 -12px -14px; display: block; filter: drop-shadow(0 4px 8px #000); }} .bk h1 {{ font-weight: 900 !important; font-style: italic; }} .bk .cap.xl {{ background: linear-gradient(#ef6050, #c93526); border-color: #f7aea2; font-style: normal; }} .fk {{ fill: rgba(16,30,44,.92); }} .kb rect {{ fill: #171c24; }} .kn.big b {{ color: var(--ice); }}
@@ -104,7 +104,7 @@ figure img {{ width: 222px; height: 222px; display: block; border-radius: 6px; i
 .k4 {{ display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 16px; }} .k12 {{ display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px 8px; }}
 .bt .cap {{ width: 100%; height: 30px; font-size: 13px; }} .bt p {{ display: grid; grid-template-columns: 16px 1fr; gap: 4px; padding-top: 5px; line-height: 1.15; }} .bt b {{ font-size: 12px; }} .bt span {{ font-size: 11px; }} .bt .h .sg {{ color: var(--red); }}
 .keys {{ grid-column: 1 / 4; }} .kb {{ width: 100%; display: block; }} .keys p {{ font-size: 14px; padding-top: 8px; text-align: center; }}
-.lists {{ display: grid; grid-template-columns: 1fr 1fr 170px 150px; gap: 26px; }} h2 {{ font-size: 12px; font-weight: 700; border-bottom: 1.6px solid var(--line); padding-bottom: 4px; margin-bottom: 6px; }}
+.lists {{ display: grid; grid-template-columns: 1fr 1fr 170px 150px; gap: 26px; }} h2 {{ font-size: 12px; font-weight: 700; border-bottom: 1.6px solid var(--line); padding-bottom: 4px; margin-bottom: 6px; word-spacing: .08em; }}
 ol, ul {{ list-style: none; padding: 0; font-size: 12px; line-height: 1.42; }} ol {{ columns: 2; column-gap: 14px; counter-reset: a; }} ol li::before {{ counter-increment: a; content: counter(a); color: var(--red); font-weight: 700; display: inline-block; width: 13px; }} .one ul {{ columns: 1; }} .one:not(.s) ul {{ columns: 1; line-height: 1.18; }} .one.s ul {{ line-height: 1.42; }}
 .bk h1 {{ display: flex; align-items: center; gap: 12px; letter-spacing: 0; font-weight: 300; }} .bk u {{ text-decoration: none; color: var(--red); font-weight: 600; font-size: 30px; }} .cap.xl {{ height: 44px; font-size: 22px; padding: 0 16px; border-width: 2px; border-radius: 8px; }}
 .fxs {{ width: 100%; }} .fxs text {{ text-anchor: middle; font-family: "IT"; fill: var(--ink); }} .en {{ font-size: 14.5px; font-weight: 700; }} .ed {{ font-size: 11.5px; }} .ek {{ font-size: 12px; fill: var(--dim) !important; }}

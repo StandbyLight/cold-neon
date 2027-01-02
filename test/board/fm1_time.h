@@ -13,6 +13,7 @@ void fm1_timer5_irq(void); void fm1_alnk0_irq(void); static void each_ms(void);
 #define AU_T 69632u                        /* 128 frames at 44118 Hz */
 /* what the chip plays: two blocks in each half. Was each there when it got to it, and new? (au_old: how many were not) */
 static uint64_t au_from[2], au_done[2][2]; static uint32_t au_old, au_w, au_b;
+static uint32_t au_wait;      /* us: how long the sound's interrupt waits for whoever is at it (the timer's, or a moment without interrupts) */
 static void au_swap(void) { uint32_t h = au_play, c; for (c = 0; c < 2; c++) if (au_from[h] && T_ > 48000000ull && !(au_done[h][c] > au_from[h] - AU_T && au_done[h][c] <= au_from[h] + c * (AU_T / 2))) au_old++; au_play ^= 1; au_from[au_play] = T_; au_next += AU_T; au_pend = 1; }
 static void adv(uint32_t us)
 {
@@ -24,7 +25,7 @@ static void adv(uint32_t us)
         T_ = n > T_ ? n : T_; if (!w) return;
         if (w == 2) { if (lvl_ >= 1 || irq_off_) { au_swap(); continue; } au_swap(); }
         if (w == 1) { t5_next += 2400; if (lvl_ < 2 && !irq_off_) { uint32_t l = lvl_; lvl_ = 2; fm1_timer5_irq(); lvl_ = l; if (!l) each_ms(); } }
-        if (au_pend && lvl_ == 0 && !irq_off_) { lvl_ = 1; fm1_alnk0_irq(); lvl_ = 0; }
+        if (au_pend && lvl_ == 0 && !irq_off_) { T_ += au_wait * 24u; lvl_ = 1; fm1_alnk0_irq(); lvl_ = 0; }
     }
 }
 static uint32_t fm1_ticks(void) { if (lvl_ == 0) adv(1); return (uint32_t)T_; }
@@ -34,6 +35,10 @@ static void fm1_delay_ms(uint32_t n) { while (n--) adv(1000); }
 static void stop(const char *why);
 static uint32_t wd_armed; static void fm1_wdt_arm(uint8_t t) { wd_armed = t; wd_last = 0; }
 static void fm1_wdt_feed(void) { uint32_t now = (uint32_t)(T_ / 24000u); if (now - wd_last > wd_gap) wd_gap = now - wd_last; wd_last = now; adv(5); }
+/* the two supplies as the boot loader leaves them; one step takes 100 us; c1 asks what they were when it started */
+static uint32_t v14_ = 3, vsys_ = 11, v_stuck; static uint32_t fm1_vdc14(void) { return v14_; } static uint32_t fm1_sysvdd(void) { return vsys_; }
+static void fm1_vdc14_raise(uint32_t l) { if (!irq_off_) stop("the supply changed with interrupts on"); while (v14_ < l && !v_stuck) v14_++, T_ += 2400; }
+static void fm1_sysvdd_raise(uint32_t l) { if (v14_ < 7 && !v_stuck) stop("the core's supply raised before the one it comes from"); while (vsys_ < l && !v_stuck) vsys_++, T_ += 2400; }
 static void fm1_reboot(void) { stop("reboot"); }
 static void fm1_enter_uboot(void) { stop("uboot"); }
 static uint8_t upd_[112]; static void fm1_enter_update(const uint8_t *p) { memcpy(upd_, p, 112); stop("update"); }

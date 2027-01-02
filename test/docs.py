@@ -15,11 +15,14 @@ for l in (F.SONGS, F.SOUNDS, F.PUNCH, F.SKY, F.PASS):
 for b, (t, tap, rows) in F.PAGES.items():
     for r in rows: ck(r.lower() in M.lower(), f"manual: {b}: {r}")
 for d, l in ((plain.KNOBS, F.KNOBS), (plain.SOUNDS, F.SOUNDS), (plain.EFFECTS, F.PUNCH), (plain.SHORTFX, F.PUNCH), (plain.SKY, F.SKY), (plain.PASS, F.PASS), (plain.ROWS, [r for _, _, x in F.PAGES.values() for r in x])): ck(set(d) == set(l), f"plain.py: {set(d) ^ set(l)}")
+for x in ["YOUR CHORDS", "CLEAR CHORDS", "STAY IN THIS SONG", "CHORD SOUND", "SOUND VOLUME", "its own instrument", "CHORD", "PICK", "MOVE", "KIND", *plain.PICK]: ck(x in M, f"manual: {x}")
+for x in F.PADS[1:] + [k for k in F.KINDS if k not in ("", "m")]: ck(x.lower() in M.lower(), f"manual: {x}")
+ck(set(plain.PADS) == set(F.PADS), "plain.py: PADS"); ck(f"through its {F.NAV_N} pages" in M, "manual: how many pages the menu has"); ck("RESCUE MODE" in M, "manual: RESCUE MODE")
 # words that say nothing to somebody who has never seen the box
 for n, p in (("sheet", S), ("manual", M), ("quick", Q), ("index", I)):
     for w in ("goes home", "go home", "somebody answers", "all the way.", "the sky lifts", "leave it alone and", "the last ones, for a moment", "how much happens to"): ck(w not in re.sub(r"\b[A-Z]{2,}\b", "", p).lower(), f"{n}: unclear: {w}")
 # what a tap does, as the code says it
-box = F.box; TAP = {"SEL": ("next chord", "NEXT CHORD"), "EDIT": ("new melody", "NEW MELODY"), "SEQ": ("play melody again", "MELODY AGAIN"), "PLAY": ("band off, or on", "BAND OFF"), "HOME": ("effects off", "ALL OFF"), "SAVE": ("keep this melody", "MELODY KEPT"), "ENV": ("soft, slow notes", "QUICK NOTES"), "LFO": ("vibrato", "VIBRATO LOW"), "ARP": ("several notes per key", "M.spread2"), "GLO": ("lightning", "sky_now()"), "REC": ("passing car", "passes(S.pas"), "FX": ("keep it ringing", "REVERB STAYS FROZEN")}
+box = F.box; TAP = {"SEL": ("next chord", "NEXT CHORD"), "EDIT": ("new melody", "NEW MELODY"), "SEQ": ("play melody again", "MELODY AGAIN"), "PLAY": ("band off, or on", "BAND OFF"), "HOME": ("effects off", "ALL OFF"), "SAVE": ("keep this melody", "MELODY KEPT"), "ENV": ("soft, slow notes", "QUICK NOTES"), "LFO": ("vibrato", "VIBRATO LOW"), "ARP": ("several notes per key", "M.spread2"), "GLO": ("lightning", "sky_now()"), "REC": ("passing car", "passes(S.pas"), "FX": ("freeze the reverb", "REVERB STAYS FROZEN")}
 for b, (say, code) in TAP.items():
     ck(sheet.B[b][0] == say, f"sheet: {b} says {sheet.B[b][0]}"); ck(re.search(rf"B_{b}\b[^\n]*{re.escape(code)}|{re.escape(code)}", box), f"box.c: {b}: no {code}")
 ck(set(sheet.B) == set(TAP), "every button is on the sheet"); ck(F.SKY[0] == "LIGHTNING" and F.PASS[0] == "PASSING CAR", "what GLO and REC bring first")

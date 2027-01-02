@@ -36,6 +36,7 @@ else: exec(compile(open("art/near.py").read(), "art/near.py", "exec"))
 import os, sys as _s
 _s.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../tools"))
 import lz4blk
+_s.path.insert(0, "art"); import packing
 
 
 def pack(name, q, h=16):                                                     # bands of 16 rows, each by itself (15 to a picture)
@@ -62,61 +63,112 @@ im = Image.open(f"build/{n}.png").convert("RGB"); fr = np.asarray(Image.open(f"b
 for side, off in ((~fr, 0), (fr, 64)):                                 # its colours from 64 on are of what stands in front of her (the few pixels that are lamps and signs count for more, so that they keep their own)
     z = px_[side]; f = z.astype(int); z = np.concatenate([z] + [z[(f.max(1) > 120) & (f.max(1) - f.min(1) > 70)]] * 8); z = z[:len(z) // 40 * 40]; p = Image.fromarray(z.reshape(-1, 40, 3)).quantize(colors=64, method=Image.Quantize.MEDIANCUT, kmeans=3, dither=Image.Dither.NONE); c = (p.getpalette() + [0] * 192)[:192]; pal += c
     C_ = np.array(c).reshape(64, 3); d2 = ((px_[side][:, None].astype(int) - C_[None]) ** 2).sum(2); q[side] = d2.argmin(1) + off
+assert q.max() < 128 and ((q >> 6) == fr).all()                            # (so the picture itself says what stands before her: src/pic.c front)
 pack(n.upper(), q); arr(n.upper() + "_PAL", pal, "uint8_t")
 fl = np.loadtxt("build/catwalk-flats.txt", dtype=int); arr("FLAT", fl, "uint8_t"); out.append(f"#define FLAT_N {len(fl)}\n#define FLATS {fl[-1][0] + 1}")
 for n in ("catwalk",):                                                      # the light of somebody passing (art/city.py passing), and what is nearer than they are
-    z = np.load(f"build/{n}-pass.npy"); z = z.reshape(11 * 120, 2, 120, 2).min((1, 3)); pack("PASS_" + n.upper(), z, 8);      # half as fine, the darkest of each four: it never spills over an edge
-    arr("PASS_" + n.upper() + "_T", np.array([sum(int(z[q * 120 + b * 8:q * 120 + b * 8 + 8, x * 8:x * 8 + 8].any()) << x for x in range(15)) for q in range(11) for b in range(15)]), "uint16_t")
-    arr("NEAR_" + n.upper(), np.packbits((np.asarray(Image.open(f"build/{n}-near.png")) > 127).ravel(), bitorder="little"), "uint8_t")
+    z = np.load(f"build/{n}-pass.npy"); z = z.reshape(11 * 120, 2, 120, 2).min((1, 3))      # half as fine, the darkest of each four: it never spills over an edge
+    for m, v, t in zip(("Z", "ZO", "T", "F", "K"), packing.light(z), ("uint8_t", "uint16_t", "uint16_t", "uint16_t", "uint8_t")): arr(f"PASS_{n.upper()}_{m}", v, t)
+    ne, at_ = np.asarray(Image.open(f"build/{n}-near.png")) > 127, np.zeros((240, 240), bool)      # what is nearer than they are is what is nearer than she is, but for a few pixels, wherever they can be (src/pic.c craft_at: 20 to each side, 14 up and down)
+    for cx in range(-80, 321):
+        cy = 54 + (cx - 120) ** 2 // 900; at_[max(0, cy - 14):cy + 15, max(0, cx - 20):max(0, cx + 21)] = True
+    yy, xx = np.nonzero((ne != fr) & at_); assert 0 < len(xx) <= 12; arr("NEAR_X", yy * 240 + xx, "uint16_t"); out.append(f"#define NEAR_XN {len(xx)}\n#define NEAR_XM 0x{sum(1 << int(b) for b in set(xx & 31)):X}u")
 arr("TUBE", np.loadtxt("build/catwalk-tube.txt", dtype=int), "uint8_t")
 arr("PATH", np.loadtxt("build/catwalk-path.txt", dtype=int), "int16_t")
-arr("CATWALK_FRONT", np.packbits(fr.ravel(), bitorder="little"), "uint8_t")                    # a bit each: does something stand there, nearer than she is?
 for n in ("catwalk",):
     bc = np.loadtxt(f"build/{n}-tops.txt", dtype=int).reshape(-1, 2); arr("BC_" + n.upper(), bc, "uint8_t"); out.append(f"#define BC_{n.upper()}_N {len(bc)}")
 
 # ------------------------------------------------------------------ the lettering: Inter Tight, light, 4 bits a pixel
-CH = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789,.'-&abdijmsu/#:+%"
+CH = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789,.'-&abdijmsu/#:+%?"
 for name, size, wght in (("FS", 11, 500), ("FL", 19, 300)):
     f = ImageFont.truetype("assets/InterTight.ttf", size * 4)
     f.set_variation_by_axes([wght])
     asc, h = int(size * .98), int(size * 1.2) + 1
-    bits, off, wid = [], [], []
+    bits, off, wid, top = [], [], [], []
     for c in CH:
         w = max(2, math.ceil(f.getlength(c) / 4))
         g = Image.new("L", (w * 4, h * 4))
         ImageDraw.Draw(g).text((0, asc * 4), c, 255, f, anchor="ls")
         a = np.asarray(g, float).reshape(h, 4, w, 4).mean((1, 3))
         a = np.round(np.clip(a / 255 * 1.15, 0, 1) * 15).astype(int)
-        off.append(len(bits)); wid.append(w)
+        r_ = np.flatnonzero(a.any(1)); r_ = (int(r_[0]), int(r_[-1]) + 1) if len(r_) else (0, 0); a = a[r_[0]:r_[1]]      # (only the rows that have anything; the first of them)
+        off.append(len(bits)); wid.append(w); top.append(r_[0])
         bits += a.ravel().tolist()
     if len(bits) % 2:
         bits.append(0)
     b = np.array(bits)
-    arr(name + "_BITS", b[::2] | b[1::2] << 4, "uint8_t"); arr(name + "_OFF", off, "uint16_t"); arr(name + "_W", wid, "uint8_t")
+    arr(name + "_BITS", b[::2] | b[1::2] << 4, "uint8_t"); arr(name + "_OFF", off + [off[-1] + a.size], "uint16_t"); arr(name + "_TOP", top, "uint8_t"); arr(name + "_W", wid, "uint8_t")
     out.append(f"#define {name}_H {h}")
 out.append('static const char FCH[] = "' + CH + '";')
 
-# ------------------------------------------------------------------ the rain and the city: IMA ADPCM, a head every 1024 samples
+# ------------------------------------------------------------------ the rain and the city: IMA ADPCM. Where a recording is only played on and on, what the next step starts from is what the last one left; the city jumps, so it has a head every 1024 samples
 STEP = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449,
         494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487,
         12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767]
 IDX = [-1, -1, -1, -1, 2, 4, 6, 8]
-def tape(name, f):
+def adpcm(f):
+    """a recording -> its codes, and what each of them starts from"""
     w = np.frombuffer(wave.open(f).readframes(10 ** 7), "<i2").astype(int)
     w = w[:len(w) // 1024 * 1024]
     p = i = 0
-    heads, nib = [], []
-    for k, s in enumerate(w):
-        if k % 1024 == 0:
-            heads += [p, i]
+    P, I, nib = [], [], []
+    for s in w.tolist():
+        P.append(p); I.append(i)
         e = s - p; c = 8 if e < 0 else 0; e = abs(e); st = STEP[i]; dq = st >> 3
         if e >= st: c |= 4; e -= st; dq += st
         if e >= st >> 1: c |= 2; e -= st >> 1; dq += st >> 1
         if e >= st >> 2: c |= 1; dq += st >> 2
         p = max(-32768, min(32767, p - dq if c & 8 else p + dq)); i = max(0, min(88, i + IDX[c & 7])); nib.append(c)
-    nib = np.array(nib)
-    arr(name, nib[::2] | nib[1::2] << 4, "uint8_t"); arr(name + "_HEAD", heads, "int16_t"); out.append(f"#define {name}_N {len(w)}")
-tape("RAIN", "assets/rain.wav"); tape("TOWN", "assets/city.wav"); tape("CAR", "assets/car.wav"); tape("TRAIN", "assets/train.wav"); arr("IMA", STEP, "int16_t")
+    return np.array(nib), P, I
+# The codes are kept packed, without loss: a code is written in 2 to 7 bits, by what is likely after the two before it. Those two (the last one * 16 + the one before it) pick one of four
+# tables (TAPE_C, two bits each: 256 for the rain, 256 for the rest); a table is the length of each code's word (TAPE_L), from which the words follow: the short ones first, then in order
+def lengths(h, most=7):
+    """how long the words have to be, for codes seen h times (package-merge)"""
+    it = sorted((max(1, int(n)), (k,)) for k, n in enumerate(h)); pk = it
+    for _ in range(most - 1): pk = sorted(it + [(pk[j][0] + pk[j + 1][0], pk[j][1] + pk[j + 1][1]) for j in range(0, len(pk) - 1, 2)])
+    l = [0] * len(h)
+    for _, w in pk[:2 * len(h) - 2]:
+        for k in w: l[k] += 1
+    return np.array(l)
+def before(c): return np.r_[0, c[:-1]] * 16 + np.r_[0, 0, c[:-2]]
+def tables(h):
+    """h: how often each code came after each of the 512 -> which table for each of them, and the tables"""
+    sg, q = np.r_[np.arange(1, 17, 2), -np.arange(1, 17, 2)], np.r_[[10] * 4, 12, 15, 18, 22][np.arange(16) % 8]
+    e = np.tile(np.array([sg[a] * 600 // q[a] - sg[b] * 6000 // (q[a] * q[b]) for a in range(16) for b in range(16)]), 2)      # where to begin: by the step that is likely next
+    o = np.argsort(e, kind="stable"); n = np.cumsum(h.sum(1)[o]); t = np.zeros(512, int); t[o] = np.minimum(3, n * 4 // (n[-1] + 1))
+    while True:
+        L = np.stack([lengths(h[t == k].sum(0)) for k in range(4)]); u = (h @ L.T).argmin(1)
+        if (u == t).all(): return t, L
+        t = u
+TAPES = {n: adpcm(f"assets/{f}.wav") for n, f in (("RAIN", "rain"), ("TOWN", "city"), ("CAR", "car"), ("TRAIN", "train"))}
+def after(n, c):
+    w = before(c)
+    if n == "TOWN": w[::1024] = 0; w[1::1024] &= 0xF0      # (the city can go on from every 1024: nothing was before)
+    return w + (0 if n == "RAIN" else 256)
+many = np.zeros((512, 16), int)
+for n, (c, P, I) in TAPES.items(): np.add.at(many, (after(n, c), c), 1)
+WHICH, LONG = tables(many)
+WORD = np.zeros((4, 16), int)
+for k in range(4):
+    v = 0
+    for l in range(1, 8):
+        for c in range(16):
+            if LONG[k][c] == l: WORD[k][c] = v >> 7 - l; v += 128 >> l
+    assert v == 128
+def tape(n, c, P, I):
+    w = after(n, c); k = WHICH[w]; L, W = LONG[k, c].tolist(), WORD[k, c].tolist(); bits, at, heads = [], [], []; z = 0
+    for j in range(len(c)):
+        if n == "TOWN" and j % 1024 == 0: bits.append("0" * (-z % 16)); z += -z % 16; heads += [P[j], I[j], z >> 4]
+        at.append(z); bits.append(format(W[j], f"0{L[j]}b")); z += L[j]
+    b = "".join(bits); b += "0" * (-len(b) % 16 + 16)      # (one more: the reader is up to 16 ahead)
+    arr(n, [int(b[j:j + 16], 2) for j in range(0, len(b), 16)], "uint16_t"); out.append(f"#define {n}_N {len(c)}")
+    if n == "TOWN": arr("TOWN_HEAD", heads, "int16_t"); assert z >> 4 < 32768
+    if n == "TOWN": k = len(c) * 3 // 8
+    if n == "RAIN":                            # the right side begins in the middle, from nothing; at the next 1024 it is put right
+        k = len(c) // 2; j = k // 1024 * 1024 + 1024; out.append(f"#define RAIN_AT {j}\n#define RAIN_P ({P[j]})\n#define RAIN_IX {I[j]}")
+    if n in ("RAIN", "TOWN"): out.append(f"#define {n}_IN {k}\n#define {n}_BIT {at[k]}\n#define {n}_WAS {w[k] & 255}")      # where the right side begins
+for n, a in TAPES.items(): tape(n, *a)
+arr("TAPE_C", (WHICH.reshape(-1, 4) << [0, 2, 4, 6]).sum(1), "uint8_t"); arr("TAPE_L", LONG[:, ::2] | LONG[:, 1::2] << 4, "uint8_t"); arr("IMA", STEP, "int16_t")
 
 # ------------------------------------------------------------------ tables
 arr("SIN", [round(32767 * math.sin(2 * math.pi * k / 1024)) for k in range(1025)], "int16_t")

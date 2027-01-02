@@ -7,7 +7,7 @@ import json, os, re, shutil, subprocess
 from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 EMU, OUT = HERE / "felucca/web", HERE / "build/site"
-VERSION = "1.0.3"
+VERSION = "1.1.0"
 os.chdir(HERE)
 subprocess.run(["python3", "art/gen.py"], check=True)
 shutil.rmtree(OUT, ignore_errors=True)
@@ -35,9 +35,11 @@ p = once(p, "@THEMENOTE@", '<br>Rain: "Rain as heard from inside a greenhouse" b
 p = re.sub(r"<nav>.*?</nav>", '<nav><a href="{back}">{backsays}</a></nav>'.format(**json.loads((HERE / "docs/where.json").read_text())), p, flags=re.S)
 p = once(p, "Felucca is not affiliated with or endorsed by them.", "This is not affiliated with or endorsed by them.")
 HELP = '''<section class="how" aria-label="Controls">
-  <p><b>It plays by itself.</b> Press any key to play along: the chords change to fit your notes. The brighter keys are in the chord you hear now. <b>Hold a button</b> to see its page: what it does, and what knobs 1&ndash;4 change. <b>Slide down on a key</b> you are holding to press harder, as a finger does on the FM-1.</p>
-  <p><b>Menu:</b> press OCT&minus; and OCT+ together, then turn SELECT. It goes through the pages of all the buttons. On the EFFECTS page the keys are the effects, without HOME: hold one, or tap it and it stays on. A tap on HOME closes the menu. On the EFFECTS page it switches all effects off first. The last page is a list of every setting.</p>
-  <p><b>Battery:</b> the red neon sign. Fully lit is 100 %, and it goes dark from the top. Try it: <label>battery <input type="range" id="batt" min="0" max="100" value="100"> <output id="battsay">100 %</output></label></p>
+  <p><b>It plays by itself.</b> Press any key to play along: the chords change to fit your notes. The brighter keys are the notes of the chord you hear now. <b>Hold a button</b> to see its page: what it does, and what knobs 1&ndash;4 change. On the FM-1 you can press a held key harder. Here, <b>slide down on the key</b> instead.</p>
+  <p><b>Menu:</b> press OCT&minus; and OCT+ together, then turn SELECT. SELECT turns the pages. Among them are the pages of the buttons. On the EFFECTS page each key is an effect, and you don't need HOME: hold a key, or tap it and the effect stays on. A tap on HOME closes the menu, except on two pages. On the EFFECTS page, if an effect is on, it switches all effects off. On YOUR CHORDS it takes back the last change. Hold HOME there to leave. The last page is a list of every setting.</p>
+  <p><b>Your own chords:</b> open the menu and turn SELECT to YOUR CHORDS. Press two to four keys together and let go: that is a chord. You can have up to eight, and the band plays them round and round. With the menu closed, the lowest keys start them.</p>
+  <p><b>Flashing light:</b> The GLO button can start lightning (two or three flashes in a row) and a flickering neon sign. Neither starts by itself. If flashing light can affect you, don't press GLO.</p>
+  <p><b>Battery:</b> the tall red neon sign is the battery meter. It is fully lit at 100 % and goes dark from the top. Try it: <label>battery <input type="range" id="batt" min="0" max="100" value="100"> <output id="battsay">100 %</output></label></p>
   <dl>
     <div><dt>KNOB 1&ndash;4</dt><dd>reverb, rain, glow, drift</dd></div>
     <div><dt>SELECT</dt><dd>how busy the music is</dd></div>
@@ -45,19 +47,19 @@ HELP = '''<section class="how" aria-label="Controls">
     <div><dt>ALGORITHM</dt><dd>the sound of your keys: brass, glass, soft hum, electric piano, choir, bamboo, plucked string, reed</dd></div>
     <div><dt>FX</dt><dd>tap: freeze the reverb until the next tap. Hold: freeze it while you hold</dd></div>
     <div><dt>SEL</dt><dd>tap: next chord. Hold: chord length, volume of chords and bass</dd></div>
-    <div><dt>ENV</dt><dd>tap: quick or slow notes. Hold: fade in, fade out, volume of your keys</dd></div>
+    <div><dt>ENV</dt><dd>tap: quick or slow notes. Hold: fade in, fade out, volume of the sound you play</dd></div>
     <div><dt>LFO</dt><dd>tap: vibrato low, high, off. Hold: vibrato depth and speed, and how much pressing a key harder does</dd></div>
     <div><dt>ARP</dt><dd>tap: arpeggio on or off. Hold: notes per key, time between them</dd></div>
     <div><dt>EDIT</dt><dd>tap: a new melody. Hold: how busy, keep this melody, melody volume</dd></div>
-    <div><dt>SEQ, SAVE</dt><dd>SEQ plays the melody again, SAVE keeps it. Held, both show the same page as EDIT</dd></div>
-    <div><dt>GLO</dt><dd>starts a city event. Hold it and turn SELECT to choose: lightning, a flickering sign, a searchlight, the hologram leans in, snow, sunrise</dd></div>
+    <div><dt>SEQ, SAVE</dt><dd>SEQ plays the melody again, SAVE keeps it. Hold either one: the same page as EDIT</dd></div>
+    <div><dt>GLO</dt><dd>starts a city event. Hold it and turn SELECT to choose: lightning, a flickering sign, a searchlight, the hologram leaning in, snow, sunrise</dd></div>
     <div><dt>REC</dt><dd>starts traffic. Hold it and turn SELECT to choose: a passing car, a metro train, a distant siren, an airship</dd></div>
-    <div><dt>PLAY</dt><dd>tap: band off, and on again. Hold: sleep timer, 5 minutes to 2 hours</dd></div>
-    <div><dt>HOME + a key</dt><dd>an effect on everything while you hold the key: keys 1&ndash;12 lightly, keys 13&ndash;27 fully. Let go of HOME first and it stays on; HOME + the same key switches it off, a tap on HOME all of them, and a frozen reverb</dd></div>
+    <div><dt>PLAY</dt><dd>tap: the band (the instruments that play by themselves) off, and on again. Hold: sleep timer, 5 minutes to 2 hours</dd></div>
+    <div><dt>HOME + a key</dt><dd>an effect on everything you hear, while you hold the key. Keys 1&ndash;12: light. Keys 13&ndash;27: full strength. Let go of HOME first and the effect stays on. HOME + the same key switches it off. A tap on HOME switches off all effects and a frozen reverb</dd></div>
     <div><dt>HOME + a knob</dt><dd>effect depth, effect speed, effect fade, band fade time</dd></div>
     <div><dt>HOME, held</dt><dd>the band fades out part by part, until only the rain and the city are left. Let go and it comes back</dd></div>
     <div><dt>OCT&minus;, OCT+</dt><dd>tap: octave down, up. Hold: all settings, and the menu. Both together: the menu. Again: picture only. Again: back</dd></div>
-    <div><dt>MIDI</dt><dd>a MIDI keyboard plays the keys, with its pressure if it has any. CC 20&ndash;26 are the knobs, 27&ndash;34 and 44 the note settings, 35&ndash;43 the volumes, 102&ndash;113 the effects. Here it works in Chrome; on the FM-1 over USB and at the MIDI jack</dd></div>
+    <div><dt>MIDI</dt><dd>a MIDI keyboard plays the keys, with its pressure if it has any. CC 20&ndash;26 are the knobs, 27&ndash;34, 44 and 45 the note settings, 35&ndash;43 the volumes, 102&ndash;113 the effects. Here it works in Chrome; on the FM-1 over USB and at the MIDI jack</dd></div>
   </dl>
 </section>
 '''

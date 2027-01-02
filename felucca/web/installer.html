@@ -528,7 +528,7 @@ class Updater {
     step("loader");
     await sleep(3000);
     const ota = await this.waitFor((id) => id.model === "ota-" + model, 30000);
-    if (!ota) throw fail("noloader", "the update loader did not appear. Replug the USB cable and press Install again: the device stays in update mode until it is finished.");
+    if (!ota) throw fail("noloader", "the update loader did not appear. Replug the USB cable and press Install again: the device keeps waiting for the install until it is finished.");
     const s2 = await this.write(ota, image, step);
     if (!s2.finished) throw fail(s2.lost ? "lost" : "stopped", `the loader ${s2.lost ? "was disconnected" : "stopped"} after ${s2.served} requests. Replug and press Install again to resume.`);
     step("reboot");
@@ -754,19 +754,19 @@ const TEXT = {
     head: "インストール", trouble: "うまくいかないとき",
     s1: "FM-1 の電源を入れ、データ通信用の USB ケーブルでパソコンに直接つなぎます（ハブは使いません）。MIDI を使う他のアプリは閉じてください。",
     s2: "「インストール」を押し、MIDI の使用を許可します。",
-    s3: "完了と表示されるまで約1分、ケーブルを抜かないでください。FM-1 は自動で再起動します。",
+    s3: "完了と表示されるまで約1分、ケーブルを抜かず、このページを前面に開いたままにしてください。FM-1 は自動で再起動します。",
     anyport: "見つからないときは、他の MIDI 機器を外し、ここにチェックしてもう一度押してください。すべての MIDI ポートを調べます。",
     t1: "FM-1 が見つからないとき: ケーブルを抜いて FM-1 の電源を入れ直し、もう一度ケーブルを挿してください。MIDI を使う他のアプリを閉じ、上のチェックを入れて、もう一度「インストール」を押してください。",
     t2: "インストール中は画面が暗いままですが、正常です。このページに結果が出るまで、最長3分ほどお待ちください。止まった場合は、ケーブルを挿し直して、もう一度「インストール」を押してください。",
     t3: "起動しないとき、またはそれでも見つからないとき: ケーブルを抜いて電源を入れ直し、もう一度ケーブルを挿して「インストール」を押してください。",
-    t4: "OCT- と OCT+ の同時長押しでは解決しません。5秒でチップのレスキューモード（画面の表示は UPDATE MODE）に入り、このページからは FM-1 が見つからなくなります。ケーブルを抜いて電源を入れ直すと元に戻ります。",
+    t4: "OCT- と OCT+ の同時長押しでは解決しません。5秒でチップのレスキューモード（画面の表示は RESCUE MODE、1.0.3 までは UPDATE MODE）に入り、このページからは FM-1 が見つからなくなります。ケーブルを抜いて電源を入れ直すと元に戻ります。",
     install: "インストール", other: "English",
     brick: "それでも直らないときは、Firmware Hub の復旧ページ（英語）をご覧ください:",
-    beta: "先にバックアップしてください。インストールすると、今のファームウェアで保存したプロジェクトが消えることがあります。COLD NEON は何も保存しません。無保証です。自己責任でお使いください。",
-    back: "M-VAVE から公式ファームウェア V15 か V16 をダウンロードし、FM-1.fwsc をそのまま選んでください。ファイルはこのブラウザ内で確認し、どこにも送りません。",
+    beta: "先にバックアップしてください。インストールすると、今のファームウェアで保存したプロジェクトが消えることがあります。COLD NEON は何も保存しません。画面に稲妻の点滅や、ちらつくネオンサインが出ることがありますが、GLO を押すか、接続した機器が MIDI で操作したときだけです。動作確認は、新しいフラッシュチップの FM-1 1台で行いました。無保証です。自己責任でお使いください。",
+    back: "M-VAVE から公式ファームウェア V15 か V16 をダウンロードし、FM-1.fwsc をそのまま選んでください。ファイルはこのブラウザ内で確認し、どこにも送りません。途中で止まったときは、USB を挿し直し、同じファイルをもう一度選び、「更新中断の再開」にチェックを入れて、「インストール」ではなく下のボタンをもう一度押してください。",
     stockTitle: "公式ファームウェア（V15 / V16）に戻す", stockFile: "公式FM-1.fwsc", stockGo: "公式ファームウェアへ戻す",
     stockBackup: "COLD NEON は何も保存しないので、バックアップは不要です。FM-1 に Felucca が入っている場合は、先に全体バックアップをこのパソコンに保存します。",
-    stockRecovery: "更新中断の再開：全体バックアップはすでにパソコンへ保存済み",
+    stockRecovery: "更新中断の再開：全体バックアップはすでにパソコンへ保存済み（または保存するものがない）",
     stockValid: "公式ファームウェアを確認しました: ", stockConfirm: "全体バックアップファイルをパソコンに保存できましたか？ 続けると公式ファームウェアへ戻します。Feluccaの曲は公式ファームウェアでは開けません。",
     stockNeedBackup: "書き込みモードからはバックアップできません。保存済みバックアップがある場合だけ、更新中断の再開にチェックしてください。",
     stockUnsupported: "このページでは、今のファームウェアをバックアップできません。データが不要なら、先に COLD NEON をインストールしてから公式ファームウェアに戻してください。",
@@ -791,34 +791,34 @@ const TEXT = {
     head: "Install version", trouble: "If something goes wrong",
     s1: "Connect the FM-1 straight to the computer with a USB cable that carries data (some only charge), and switch it on. Close other programs that use MIDI.",
     s2: "Press Install. If the browser asks about MIDI devices, allow it.",
-    s3: "Leave the cable alone for about a minute. The FM-1 restarts on its own, and then it says Done here.",
-    anyport: "Not found? Unplug any other MIDI gear, tick this box and press Install again. The page then asks every MIDI port.",
+    s3: "Leave the cable alone for about a minute, and keep this page in front until it says Done. The FM-1 restarts on its own.",
+    anyport: "FM-1 not found? Unplug any other MIDI gear, tick this box and press Install again. The page then checks every MIDI port.",
     t1: "The FM-1 can't be found: unplug the cable, switch the FM-1 off and on, and plug the cable in again. Close other programs that use MIDI, tick the box above and press Install again.",
-    t2: "The screen stays dark during an install: that is normal. Wait until this page says something, which can take three minutes. If it stopped, plug the cable in again and press Install again.",
+    t2: "The screen stays dark during an install: that is normal. Wait until this page says something, which can take three minutes. If the install stopped, plug the cable in again and press Install again.",
     t3: "The FM-1 doesn't start, or still can't be found: unplug the cable, switch the FM-1 off and on, plug the cable in again and press Install.",
-    t4: "Holding OCT- and OCT+ together doesn't help here. After five seconds it starts the chip's rescue mode (the screen says UPDATE MODE), where this page can't find the FM-1. To leave it, unplug the cable and switch the FM-1 off and on.",
+    t4: "Holding OCT- and OCT+ together doesn't help here. After five seconds this starts the chip's rescue mode, and this page can't find the FM-1 in that mode. The screen then says RESCUE MODE (up to version 1.0.3: UPDATE MODE). To leave rescue mode, unplug the cable and switch the FM-1 off and on.",
     install: "Install", other: "日本語",
-    brick: "If none of this helps, the Firmware Hub's rescue page lists the programs that can repair it:",
-    beta: "Back up first. Installing may erase projects saved by your current firmware. COLD NEON itself saves nothing. It comes without warranty: use it at your own risk.",
-    back: "Download official firmware V15 or V16 from M-VAVE and choose the file FM-1.fwsc as it is. Your browser checks it here; it isn't sent anywhere.",
-    stockTitle: "Go back to M-VAVE's official firmware (V15 or V16)", stockFile: "Official FM-1.fwsc", stockGo: "Return to official firmware",
-    stockBackup: "COLD NEON saves nothing, so there is nothing to back up. If Felucca is on the FM-1, this page first saves a complete backup of its music to this computer.",
-    stockRecovery: "Resume an interrupted update: I already saved a complete backup to this computer",
-    stockValid: "Official firmware verified: ", stockConfirm: "Has the complete backup file been saved to this computer? Continue to return to official firmware. Official firmware cannot open Felucca music.",
-    stockNeedBackup: "An update loader cannot export a backup. Only select resume if you already saved a complete backup.",
-    stockUnsupported: "This page can't back up the firmware on your FM-1. If you don't need its projects, install COLD NEON first, then return to the official firmware.",
-    backup: "Saving complete backup ", stockError: "Cannot validate official firmware: ",
-    nomidi: "This browser cannot do it. Open the page in Chrome or Edge.", loadfail: "Could not load: ",
-    start: "Starting", verify: "Verifying", loader: "Switching to update mode", write: "Writing",
+    brick: "If none of this helps, the Firmware Hub's rescue page lists the programs that can repair the FM-1:",
+    beta: "Back up first. Installing may erase projects saved by your current firmware. COLD NEON itself saves nothing. Flashing light: The GLO button can start lightning (two or three flashes in a row) and a flickering neon sign. Neither starts by itself. If flashing light can affect you, don't press GLO, and don't send note 5 (GLO) on MIDI channel 16. We have tested COLD NEON on one FM-1, which has the newer flash chip. It comes without warranty: use it at your own risk.",
+    back: "Download official firmware V15 or V16 from M-VAVE and choose the file FM-1.fwsc as it is. Your browser checks the file on this computer. The file isn't sent anywhere. If going back stops halfway, plug the cable in again, choose the same file here, tick the box for an interrupted install and press the button below again, not Install.",
+    stockTitle: "Go back to M-VAVE's official firmware (V15 or V16)", stockFile: "Official FM-1.fwsc", stockGo: "Go back to official firmware",
+    stockBackup: "COLD NEON saves nothing, so there is nothing to back up. If the Felucca firmware is on the FM-1, this page first saves a complete backup of its music to this computer.",
+    stockRecovery: "Continue an interrupted install. I have already saved a complete backup to this computer, or there was nothing to back up.",
+    stockValid: "Official firmware verified: ", stockConfirm: "Is the complete backup file saved on this computer, or was there nothing to back up? Press OK to go back to the official firmware. It can't open Felucca music.",
+    stockNeedBackup: "The FM-1 is in the middle of an install, so this page can't save a backup from it. Below, tick the box for an interrupted install only if you have already saved a complete backup, or if there was nothing to back up.",
+    stockUnsupported: "This page can't back up the firmware on your FM-1. If you don't need its projects, install COLD NEON first, then go back to the official firmware.",
+    backup: "Saving complete backup ", stockError: "This page doesn't accept the file as official firmware: ",
+    nomidi: "This browser can't install firmware. Open this page in Chrome or Edge on a computer.", loadfail: "This page could not load the firmware: ",
+    start: "Starting", verify: "Verifying", loader: "Preparing the FM-1", write: "Writing",
     reboot: "Restarting", done: "Done", stopped: "Stopped. Unplug the USB cable, plug it back in and press Install again.",
     error: "Error: ",
     denied: "MIDI (SysEx) access was not allowed. Allow MIDI in the site settings (address bar) and press Install again.",
     notfound: "FM-1 not found. Check that the USB cable carries data, close other programs that use MIDI, and press Install again. Still not found? Tick the box below and press Install once more.",
     model: "The connected device is not an FM-1.",
     lost: "The USB connection was lost. Plug the cable back in and press Install again.",
-    noloader: "The FM-1 in update mode was not found. Unplug the USB cable, plug it back in and press Install again. The FM-1 stays in update mode until it is finished.",
-    noreturn: "The FM-1 did not come back. Switch it off and on.",
-    mismatch: "Written, but the FM-1 reports another version: ",
+    noloader: "This page can't find the FM-1 anymore. Unplug the USB cable, plug it back in and press Install again. Until the install is finished, the FM-1 keeps waiting for it.",
+    noreturn: "This page can't find the FM-1 after its restart. Switch the FM-1 off and on.",
+    mismatch: "The firmware was written, but the FM-1 reports another version: ",
     badpkg: "The file to install is damaged. Reload the page.",
     leave: "Writing. Do not close the page.",
     license: "GPL-3.0, no warranty. Source:",
@@ -853,7 +853,7 @@ window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault
     const pkg = new Uint8Array(await r.arrayBuffer());
     if (productOf(pkg) !== meta.product) { sayK("badpkg"); return; }
     image = logicalImage(pkg);
-    say(`COLD NEON ${meta.version} is in this page, ready`);
+    say(`COLD NEON ${meta.version} is ready to install`);
     $("go").disabled = false;
   } catch (e) { sayK("loadfail", e.message); }
 })();
@@ -935,7 +935,7 @@ $("stock-go").addEventListener("click", async () => {
       const device = await up.find(id => id.model === "FM-1");
       if (!device) { sayK("notfound"); return; }
       const input = device.link.input, output = device.link.output; device.link.close();
-      if (device.id.text === meta.product) { if (confirm("COLD NEON keeps nothing on the FM-1, so there is nothing to back up. Return to the official firmware now?")) await up.install(selected.image, selected.product, step); return; }
+      if (device.id.text === meta.product) { if (confirm("COLD NEON keeps nothing on the FM-1, so there is nothing to back up. Go back to the official firmware now?")) await up.install(selected.image, selected.product, step); return; }
       link = new BackupConnection(input, output);
       let first; try { first = await link.request([1,[]]); } catch (_) { sayK("stockUnsupported"); return; }      // firmware that doesn't know the question doesn't answer
       const info = archiveInfo(first);

@@ -21,7 +21,7 @@ int main(int c, char **v)
             char *a = strchr(p, ':') + 1, *q = strchr(a, ':') + 1; int z = atoi(q);
             if (*a == 'n') { bx.kn[z / 1000 - 1] = z % 1000; label("KNOB", z % 1000); }
             if (*a == 'e') DICE(web_enc((u32)(z / 100), z % 100 - 50));
-            if (*a == 'v') { for (k = 0; k < 8; k++) if (!(z >> k & 1)) vg[k] = vgt[k] = 0; }
+            if (*a == 'v') { for (k = 0; k < 8; k++) if (!(z >> k & 1)) vol_set(k, -100), vg[k] = 0; }
             if (*a == 'k') DICE(keys_now((u32)strtoul(q, 0, 16)));
             if (*a == 'b' || *a == 'h') { DICE(web_buttons((u32)strtoul(q, 0, 16))); if (*a == 'b') rel = b + CTL * 6 / 100; }
             p = strtok(0, ",");

@@ -132,19 +132,20 @@ HOT i32 by_112(i32 v) { return (i32)((u32)v * 37450u >> 22); }      /* 0 .. 4368
 typedef struct { i8 *zg; u8 *cell; u32 at, room, p0, p1, from, to, n; } half_t;      /* (at: where in pp[] its points go, one after another, only those in view) */
 static void some_points(void *arg)       /* of the points from h->from to h->to: where they are now, how bright. (It writes nothing that the other half reads; both only set touch[]) */
 {
-    half_t *const h = (half_t *)arg; u32 i, p = h->p0, nl = 0, warm, mint; const u32 tt = F.t * 9u; const i32 z14 = F.scat * 3;
+    half_t *const h = (half_t *)arg; u32 i, p = h->p0, nl = 0, warm, mint; const u32 tt = F.t * 9u; const i32 z14 = F.scat * 3; const i8 *lo = &FAR_LO[p * 12]; const u8 *kind = &FAR_KIND[FAR_KA[p]];
     for (i = h->p0; i < h->p1; i++) looks(i);
     for (i = 0; i < 40 * GR; i++) h->zg[i] = -127, h->cell[i] = 0;
     for (i = h->from; i < h->to; i++) {
-        const i8 *q = &FIG[i * 5]; i32 g, x, y, z, X, Y, Z, sx, sy, b, face; u32 r; const i32 *m; while (i >= FAR_AT[p + 1]) p++;
+        i32 g, x, y, z, X, Y, Z, sx, sy, b, face; u32 r; const i32 *m; while (i >= FAR_AT[p + 1]) p++, lo += 12, kind = &FAR_KIND[FAR_KA[p]];
         if (!(i & 15u)) BREATH(); if (behind & i) continue;
-        face = pf[p][(u8)q[3]]; g = q[4] & 7; if (face < (g == 3 || g == 4 ? -4000 : g > 5 ? -26000 : -900)) continue;
-        x = q[0]; y = q[1]; z = q[2]; b = (u8)q[4] >> 3; m = pt[p].m; r = h32(i);
+        const u32 w_ = FIG[i], az = w_ & 255u, kd = kind[w_ >> 8 & 31u]; const i8 *const l_ = &lo[(w_ >> 6 & 3u) * 3];      /* (a word for each: art/far.py four_bytes) */
+        face = pf[p][az]; g = kd & 7; if (face < (g == 3 || g == 4 ? -4000 : g > 5 ? -26000 : -900)) continue;
+        x = l_[0] + (i32)(w_ >> 20 & 63u); y = l_[1] + (i32)(w_ >> 13 & 127u); z = l_[2] + (i32)(w_ >> 26); b = (i32)(kd >> 3); m = pt[p].m; r = h32(i);
         if (p == P_HEAD && (g == 3 || g == 4) && y > -44) x += (y + 44) * hs.a >> 11;      /* (the ends of her hair) */
         X = (((m[0] * x + m[1] * y + m[2] * z) >> 10) + pt[p].o[0]) >> 4; Y = (((m[3] * x + m[4] * y + m[5] * z) >> 10) + pt[p].o[1]) >> 4; Z = (((m[6] * x + m[7] * y + m[8] * z) >> 10) + pt[p].o[2]) >> 4;
-        if (p >= P_UL && g == 6) { const u32 o = ou_[p - P_UL][(u8)q[3]]; b = b * (i32)o >> 5; if (o > 40u) g = 7; }      /* the arms are told from the coat by their outer edge */
+        if (p >= P_UL && g == 6) { const u32 o = ou_[p - P_UL][az]; b = b * (i32)o >> 5; if (o > 40u) g = 7; }      /* the arms are told from the coat by their outer edge */
         else if (g == 2) b = b * (40000 - face) >> 14; else if (g == 5) b = b * (44000 - over(face, 1u)) >> 15; else if (g > 5) b = b * (46000 - (face < 0 ? -face : face)) >> 15; else if (g >= 3) b = b * (13000 + (32767 - face) * 3 / 5) >> 15; 
-        { const i32 l = pl_[p][(u8)q[3]]; b = by_112(b * (26 + l)); warm = l > 100 + (i32)(r >> 8 & 31u); }      /* the sign's light on her right, as we see it; the other side falls away into blue */
+        { const i32 l = pl_[p][az]; b = by_112(b * (26 + l)); warm = l > 100 + (i32)(r >> 8 & 31u); }      /* the sign's light on her right, as we see it; the other side falls away into blue */
         if (behind) b += b >> 2;
         if (b <= 0) continue;
         if (F.scat) { i32 s = F.scat, a = (i32)(r & 255u) - 128, c = (i32)(r >> 8 & 255u) - 128, w = (i32)(r >> 16 & 255u); if (w * 256 < z14) { X += a * s >> 14; Y += (c * s >> 14) - (s * w >> 17); } }
@@ -155,13 +156,13 @@ static void some_points(void *arg)       /* of the points from h->from to h->to:
         if (F.rip) { i32 d = sy - F.ripy; if (d > -13 && d < 13) { i32 w = 13 - (d < 0 ? -d : d); sx += (((i + (u32)sy) & 1 ? w : -w) * F.rip) >> 11; b += w * F.rip >> 11; } }
         if (sx < 1 || sx > 238 || sy < 1 || sy > 238) continue;
         if (front(sx, sy)) continue;
-        const i32 li = pm_[p][(u8)q[3]] * my_[sy] >> 8; b = b * (112 + li) >> 7; mint = !warm && li > 64 + (i32)(r >> 13 & 63u);
+        const i32 li = pm_[p][az] * my_[sy] >> 8; b = b * (112 + li) >> 7; mint = !warm && li > 64 + (i32)(r >> 13 & 63u);
         if ((((r >> 24) + tt) & 255u) < 10u + F.bell) b += 3;
         if (b <= 0) continue; if ((line_[sy] & 3u) == 2) b += 3; else if (line_[sy] & 1u) b = b * (g > 1 ? 4 : 5) >> 3;
         if (nl >= h->room) break; Z = clampi(over(Z, 1u), -126, 127); { const u32 o = h->at + nl++; pp[o].x = (u8)sx; pp[o].y = (u8)sy; pp[o].z = (i8)Z; pp[o].next = (u16)(mint << 15); pp[o].c = (u8)(warm << 7 | (u32)g << 4 | (u32)clampi(b, 1, 15)); }
         if ((u32)(sx - G.gx) >= 40u * CS || (u32)(sy - G.gy) >= (u32)(GR * CS)) mark(sx - 1, sy - 1, sx + 1, sy + 4);
         else if (g > 5) { const u32 c = (((u32)(sy - G.gy) >> 2) * 40u + ((u32)(sx - G.gx) >> 2)); if (!h->cell[c]) h->cell[c] = (u8)(3u << 6 | (u32)clampi((p >= P_UL ? 9 : 6) + b / 3, 1, 30)); }      /* the coat: a breath of its colour, and one sees through it */
-        else { const u32 c = (((u32)(sy - G.gy) >> 2) * 40u + ((u32)(sx - G.gx) >> 2)); if (Z > h->zg[c] || h->cell[c] > 191u) { h->zg[c] = (i8)Z; { const i32 e = g == 2 || g == 5 ? 12 + (Y > 50 ? 5 : 0) + ((32767 - face) * 5 >> 15) + (pl_[p][(u8)q[3]] - 40) / 10 - 3 + (talk_ >> 6) + (li >> 4) : g >= 3 ? 5 + b * 3 / 4 : ((9 + (face * 16 >> 15)) * pl_[p][(u8)q[3]] >> 6) * (g ? 3 : 4) / 4 + (li >> 5); h->cell[c] = (u8)((g < 2 ? 1 : g == 3 || g == 4 ? 2 : 0) << 6 | (u32)clampi(e, 1, 30)); } } }
+        else { const u32 c = (((u32)(sy - G.gy) >> 2) * 40u + ((u32)(sx - G.gx) >> 2)); if (Z > h->zg[c] || h->cell[c] > 191u) { h->zg[c] = (i8)Z; { const i32 e = g == 2 || g == 5 ? 12 + (Y > 50 ? 5 : 0) + ((32767 - face) * 5 >> 15) + (pl_[p][az] - 40) / 10 - 3 + (talk_ >> 6) + (li >> 4) : g >= 3 ? 5 + b * 3 / 4 : ((9 + (face * 16 >> 15)) * pl_[p][az] >> 6) * (g ? 3 : 4) / 4 + (li >> 5); h->cell[c] = (u8)((g < 2 ? 1 : g == 3 || g == 4 ? 2 : 0) << 6 | (u32)clampi(e, 1, 30)); } } }
     }
     h->n = nl;
 }

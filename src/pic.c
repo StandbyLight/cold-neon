@@ -6,7 +6,7 @@
  * What the music does is in the figure: the chords are the warmth of her light, the hall is the glow of the hair, DRIFT scatters her, and when
  * a key is down she turns to whoever plays and looks up.
  * On the FM-1 the sound comes in between, anywhere in here, and moves everything on (box.c). So a picture starts with a copy of what it
- * needs of the music and the lettering (picture_of), and M, S, lab and ui in this file and in over.c are that copy. The rest of it (drawn) the FM-1's second core does by itself,
+ * needs of the music and the lettering (picture_of), and M, S, lab, ui, own and oh in this file and in over.c are that copy. The rest of it (drawn) the FM-1's second core does by itself,
  * while the first one makes the sound (fm1/main.c). */
 #ifndef SND_OFF
 #define SND_OFF() 0u                     /* the FM-1's: no sound in between (a few microseconds) */
@@ -23,20 +23,22 @@
 #endif
 static u32 pic_dt = 16, steps = 1, part_;        /* how long ago the last picture was, in sixteenths of 50 ms (fm1/main.c, web/aft_web.c say so); and in whole ones: what is counted, is counted that often.
                                           * So when there is much to do there are fewer pictures, and not a slower night */
-static __typeof__(M) Mp; static __typeof__(S) Sp; static __typeof__(lab) labp; static __typeof__(ui) uip;
+static __typeof__(M) Mp; static __typeof__(S) Sp; static __typeof__(lab) labp; static __typeof__(ui) uip; static __typeof__(own) ownp; static __typeof__(oh) ohp;
 static u32 behind;                       /* a page with a drawing stands before her: half of her points, and she is drawn in every other picture. It is most of the work, and one can't tell */
 static void picture_of(void)             /* what is counted in pictures is counted here */
 {
     static u32 left; u32 f, k; left += pic_dt; steps = left >> 4; left &= 15u; if (steps > 6) steps = 6; part_ = left;      /* (none at all if the last picture was less than 50 ms ago; and what is left over, sixteenths of a step: whoever moves is drawn where she is by then) */
     f = SND_OFF();
     for (k = 0; k < steps; k++) if (lab.t > 0) lab.t--;
-    Mp = M; Sp = S; labp = lab; uip = ui;
+    Mp = M; Sp = S; labp = lab; uip = ui; ownp = own; ohp = oh;
     SND_ON(f);
 }
 #define M Mp
 #define S Sp
 #define lab labp
 #define ui uip
+#define own ownp
+#define oh ohp
 #define PTS FIG_N
 #define TH 16
 enum { ZOOM = FIGV == 5 ? 176 : FIGV == 4 ? 146 : FIGV ? 136 : 164, OY = FIGV == 5 ? 116 : FIGV == 4 ? 83 : FIGV ? 78 : 95, OX = 118, CS = 4, GX = 38, GR = FIGV == 5 ? 56 : 40, GU = FIGV == 5 ? 100 : 84 };                           /* how large she is, where; the depth cells: how large, where they begin */
@@ -74,7 +76,7 @@ HOT u32 dim565(u32 c, u32 a) { c = ex565(c) * a >> 5 & SPREAD; return (c | c >> 
 static u32 lut[FIGV == 5 ? 24 : 6][16];                   /* spread */
 static u32 pdice = 1; static u32 prn(u32 n) { pdice ^= pdice << 13; pdice ^= pdice >> 17; pdice ^= pdice << 5; return (u32)(((uint64_t)pdice * n) >> 32); }      /* (its own dice: the music's are the music's) */
 static u32 cwas = 0xFFFFFFFFu, gwas = 0xFFFFFFFFu;
-static u8 city_[240 * 240], cityn_[15];      /* the city's picture: it is kept packed (LZ4), and unpacked once, a band at a time, when it is first needed */
+static u8 city_[240 * 240] __attribute__((aligned(4))), cityn_[15];      /* the city's picture: it is kept packed (LZ4), and unpacked once, a band at a time, when it is first needed */
 static __attribute__((noinline)) void unlz4(const u8 *s, const u8 *e, u8 *d)
 {
     while (s < e) {
@@ -92,7 +94,8 @@ static const u8 *cband(u32 b)
     u8 *d = &city_[b * 240 * TH]; if (!cityn_[b]) { unlz4(CATWALK_Z + CATWALK_ZO[b], CATWALK_Z + CATWALK_ZO[b + 1], d); cityn_[b] = 1; }
     return d;
 }
-static inline u32 front(i32 x, i32 y) { return (u32)x < 240u && (u32)y < 240u && CATWALK_FRONT[(y * 240 + x) >> 3] >> (x & 7) & 1; }     /* something stands there, nearer than she is */
+static u16 edge_[240];                       /* (the first: is it known?) see edges() */
+static inline u32 front(i32 x, i32 y) { return (u32)x < 240u && (u32)y < 240u && city_[y * 240 + x] > 63u; }     /* something stands there, nearer than she is: the colours from 64 on are only for that (art/gen.py). All of the city has to be unpacked (drawn) */
 static void mark(i32 x0, i32 y0, i32 x1, i32 y1)
 {
     i32 x, y; if (x1 < 0 || y1 < 0 || x0 > 239 || y0 > 239) return;
@@ -259,24 +262,25 @@ static __attribute__((noinline)) void figure(void)
 }
 #endif
 static inline void px(i32 x, i32 y, i32 y0, u32 c) { if ((u32)x < 240u && (u32)(y - y0) < TH) { u16 *p = &band[(y - y0) * 240 + x]; *p = add565(*p, c); } }
-static i32 text(const u8 *bits, const u16 *off, const u8 *wid, i32 h, i32 x, i32 y, i32 trk, const char *s, u32 a, i32 y0, i32 draw)      /* a: 0..32 */
+static i32 text(const u8 *bits, const u16 *off, const u8 *wid, const u8 *top, i32 h, i32 x, i32 y, i32 trk, const char *s, u32 a, i32 y0, i32 draw)      /* a: 0..32 */
 {
     if (draw && (y + h <= y0 || y >= y0 + TH)) return 0;
     static u8 at[128]; if (!at['A']) { u32 k; for (k = 1; FCH[k]; k++) at[FCH[k] & 127] = (u8)k; }      /* which letter is where; one there is none of is a space */
     u16 col[16]; a = a * (u32)tx_ >> 5; if (draw) { u32 k; for (k = 0; k < 16; k++) col[k] = (u16)dim565(0xF71C, k * a / 15u); }
 #ifdef TEXT_LOG
-    if (draw) tl_add(x, y, text(bits, off, wid, h, 0, 0, trk, s, 0, 0, 0) - trk, h, s, (int)a);      /* (test/overlap.c) */
+    if (draw) tl_add(x, y, text(bits, off, wid, top, h, 0, 0, trk, s, 0, 0, 0) - trk, h, s, (int)a);      /* (test/overlap.c) */
 #endif
     const i32 j0 = y < y0 ? y0 - y : 0, j1 = y + h > y0 + TH ? y0 + TH - y : h;
     for (; *s; s++) {
         const u32 k = at[*s & 127], w = wid[k]; i32 i, j;
-        if (draw && *s != 0x20 && x < 240 && x + (i32)w > 0 && (ON(x < 0 ? 0 : x) || ON(x + (i32)w > 239 ? 239 : x + (i32)w))) for (j = j0; j < j1; j++) { u32 o = off[k] + (u32)j * w; for (i = 0; i < (i32)w; i++, o++) { const u32 v = bits[o >> 1] >> (o & 1u ? 4 : 0) & 15u; if (v) px(x + i, y + j, y0, col[v]); } }
+        if (draw && *s != 0x20 && x < 240 && x + (i32)w > 0 && (ON(x < 0 ? 0 : x) || ON(x + (i32)w > 239 ? 239 : x + (i32)w) || ON(clampi(x + (i32)w / 2, 0, 239))))      /* (its middle too: a large W is wider than a tile) */
+            { const i32 t = top[k]; j = j0 > t ? j0 : t; for (u32 o = off[k] + (u32)(j - t) * w; j < j1 && o < off[k + 1]; j++) for (i = 0; i < (i32)w; i++, o++) { const u32 v = bits[o >> 1] >> (o & 1u ? 4 : 0) & 15u; if (v) px(x + i, y + j, y0, col[v]); } }
         x += (i32)w + trk;
     }
     return x;
 }
-#define T_S(x, y, trk, s, a, y0, d) text(FS_BITS, FS_OFF, FS_W, FS_H, x, y, trk, s, a, y0, d)
-#define T_L(x, y, trk, s, a, y0, d) text(FL_BITS, FL_OFF, FL_W, FL_H, x, y, trk, s, a, y0, d)
+#define T_S(x, y, trk, s, a, y0, d) text(FS_BITS, FS_OFF, FS_W, FS_TOP, FS_H, x, y, trk, s, a, y0, d)
+#define T_L(x, y, trk, s, a, y0, d) text(FL_BITS, FL_OFF, FL_W, FL_TOP, FL_H, x, y, trk, s, a, y0, d)
 static void lcd_run(u32 tx, u32 ty, u32 w, const u16 *src);   /* the panel's: w tiles side by side. It has taken them when it comes back */
 static void lcd_pump(void);              /* and now and then, while there is something else to do: the next of them may go */
 #if FIGV != 5
@@ -424,7 +428,7 @@ static void lens(i32 y0)                 /* each drop has the city in it, upside
     u32 k; for (k = 0; k < ngl; k++) {
         i32 x = gl_[k].x, y = gl_[k].y, rx = gl_[k].rx, ry = gl_[k].ry, i, j, my = 26 / ry, mx = 22 / rx, a = rx * rx, b = ry * ry, in = a * b + (rx > 1 ? a + b : 1); if (y + ry < y0 || y - ry >= y0 + TH) continue;
         for (j = -ry; j <= ry; j++) { if ((u32)(y + j - y0) >= TH) continue; for (i = -rx; i <= rx; i++) if (i * i * b + j * j * a < in) {
-            i32 yy = clampi(y - j * my + 24, 0, 239), xx = clampi(x - i * mx, 0, 239); u32 s = cpal[0][0][cband((u32)yy / TH)[yy % TH * 240 + xx]], rim = i * i * b + j * j * a > in * 5 / 8;
+            i32 yy = clampi(y - j * my + 24, 0, 239), xx = clampi(x - i * mx, 0, 239); u32 s = cpal[0][0][city_[yy * 240 + xx]], rim = i * i * b + j * j * a > in * 5 / 8;
             band[(y + j - y0) * 240 + x + i] = rx < 2 ? add565((u16)dim565(s, 26), j < 0 ? rgb(26, 36, 40) : rgb(58, 76, 84)) : add565((u16)dim565(s, rim && j <= 0 ? 22 : 32), i == -1 && j == 1 - ry ? rgb(130, 146, 150) : j == ry || (rim && j > 0) ? rgb(66, 86, 94) : rgb(20, 28, 32)); } }
     }
 }
@@ -541,8 +545,28 @@ static void smoke(i32 y0)
     }
 }
 /* ---- somebody passes, and what the light of it falls on: worked out beforehand in the city itself (art/city.py passing), at eleven places on the way */
-static struct { i32 on, x, y, q, f, lit; } cr; static u8 pa_[2][120 * TH / 2];
-static inline u32 nearer(i32 x, i32 y) { return (u32)x < 240u && (u32)y < 240u && NEAR_CATWALK[(y * 240 + x) >> 3] >> (x & 7) & 1; }
+static struct { i32 on, x, y, q, f, lit; } cr; static u8 pa_[2][120 * TH / 2] __attribute__((aligned(4)));
+static __attribute__((noinline)) void light_in(u32 i, u32 *d)      /* one row of tiles of it, unpacked (art/packing.py light): cells of 8 x 8, each row of them two fours of pixels, as above or one of those there are (PASS_CATWALK_F, in the order of how many there are) */
+{
+    const u8 *s = PASS_CATWALK_Z + PASS_CATWALK_ZO[i]; u32 t = PASS_CATWALK_T[i], w = 0, n = 0, k, y, z, e, *p;      /* w: what is to be read next, from the top; n: how many bits of it are there */
+#define MORE_() while (n < 25u) w |= (u32)*s++ << (24u - n), n += 8u
+    for (k = 0; k < 240; k++) d[k] = 0;
+    for (; t; t >>= 1, d += 2) if (t & 1u) for (p = d, y = 0; y < 8; y++, p += 30) {
+        u32 v[2], m; v[0] = y ? p[-30] : 0; v[1] = y ? p[-29] : 0; MORE_();
+        if (w >> 31) m = 0, k = 1; else if (w >> 30) m = 3, k = 2; else m = w >> 29 ? 2 : 1, k = 3;      /* which of the two isn't as above */
+        w <<= k; n -= k;
+        for (k = 0; k < 2; k++) if (m >> k & 1u) {
+            MORE_(); z = (u32)__builtin_clz(w); e = PASS_CATWALK_K[z * 2 + 1]; w = w << z << 1; n -= z + 1u + e;
+            z = PASS_CATWALK_F[PASS_CATWALK_K[z * 2] + (w >> 1 >> (31u - e))]; w <<= e; z = (z | z << 8) & 0x00FF00FFu; v[k] = (z | z << 4) & 0x0F0F0F0Fu;
+        }
+        p[0] = v[0]; p[1] = v[1];
+    }
+}
+static u32 nearer(i32 x, i32 y)          /* nearer than they are: what is nearer than she is, but for a few pixels (NEAR_X; NEAR_XM: the columns they are in, of 32) */
+{
+    u32 k, v = front(x, y); if ((u32)x < 240u && NEAR_XM >> (x & 31) & 1u) for (k = 0; k < NEAR_XN; k++) if (NEAR_X[k] == y * 240 + x) v ^= 1u;
+    return v;
+}
 static void craft_at(void)
 {
     i32 t = S.flyT - S.fly; cr.on = S.fly > 0 && !S.flyk; if (!cr.on) return;
@@ -560,10 +584,10 @@ static void craft_light(i32 y0)
 {
     i32 x, y, b = y0 / TH;
     {
-        const u8 *z = PASS_CATWALK_Z; const u16 *o = PASS_CATWALK_ZO, *T = PASS_CATWALK_T; u32 any = T[cr.q * 15 + b] | T[cr.q * 15 + 15 + b];
+        const u16 *T = PASS_CATWALK_T; u32 any = T[cr.q * 15 + b] | T[cr.q * 15 + 15 + b];
         for (x = 0; x < 15; x++) if (!(trow[x] | told[x])) any &= ~(1u << x);
         if (any && cr.lit) {
-            for (x = 0; x < 2; x++) { i32 i = (cr.q + x) * 15 + b; unlz4(z + o[i], z + o[i + 1], pa_[x]); }
+            for (x = 0; x < 2; x++) light_in((u32)((cr.q + x) * 15 + b), (u32 *)pa_[x]);
             static u32 add[33]; if (!add[32]) for (x = 1; x < 33; x++) add[x] = ex565(rgb(x * 2, x * 2, x * 3 / 2));
             for (y = 0; y < TH / 2; y++) for (x = 0; x < 120; x++) {        /* (it is kept at half the size: two by two pixels, woven) */
                 i32 l, k; if (!(any >> (x >> 3) & 1u)) { x |= 7; continue; }
@@ -619,7 +643,7 @@ static void events_in(i32 y0)
         if (front(x, y)) { if (dy > 3 || front(x, y - 1)) continue; l = 22 - dx * 5 / 8; } else continue;
         if (l > 0) *p = addx(*p, spl_[l > 31 ? 31 : l]);
     }
-    if (born >= 0 && M.age - born < CTL * 6 / 5 && S.dark < 2500 && y0 < SG_B && y0 + TH > SG_T) { const u8 *const s = cband((u32)y0 / TH); for (y = 0; y < TH; y++) if (y0 + y >= SG_T && y0 + y < SG_B) for (x = 166; x < 188; x++) if (ON(x)) { const u32 c = sign_px(s[y * 240 + x]); if (c) band[y * 240 + x] = (u16)c; } }      /* at the start the sign is there first */
+    if (born >= 0 && M.age - born < CTL * 6 / 5 && S.dark < 2500 && y0 < SG_B && y0 + TH > SG_T) { const u8 *const s = &city_[y0 * 240]; for (y = 0; y < TH; y++) if (y0 + y >= SG_T && y0 + y < SG_B) for (x = 166; x < 188; x++) if (ON(x)) { const u32 c = sign_px(s[y * 240 + x]); if (c) band[y * 240 + x] = (u16)c; } }      /* at the start the sign is there first */
     { const i32 till = S.sign > 0 && !sign_lit(S.sign) ? SG_B : sign_out(); for (y = y0 < SG_T ? SG_T : y0; y < y0 + TH && y < till; y++) for (x = 166; x < 188; x++) if (ON(x)) { u16 *p = &band[(y - y0) * 240 + x]; const i32 r = *p >> 11, g = *p >> 6 & 31; if (r > g + 4) *p = (u16)dim565(*p, 9); } }      /* the red goes out of the sign; the wall stays */
     if (bm_.on) for (y = y0; y < y0 + TH; y++) { const i32 c = 128 * 16 + (bm_.x - 128) * (240 - y) * 16 / 120, w = 30 + (240 - y) * 260 / 240; for (x = (c - w) >> 4; x <= (c + w) >> 4; x++) { i32 d = x * 16 - c, l; if ((u32)x > 239u || !ON(x) || front(x, y)) continue; d = d < 0 ? -d : d; l = (w - d) * bm_.on / w; l = l * (120 + (sinq((u32)(x * 7 + y * 3) * 30000000u + F.t * 40000000u) >> 11)) >> 7; if (l > 0) { u16 *p = &band[(y - y0) * 240 + x]; *p = add565(*p, rgb(l * 2, l * 5 / 2, l * 5 / 2)); } } }      /* a beam in wet air */
     if (S.flash > 11000 && nbolt) for (k = 0; k + 1 < (i32)nbolt; k++) if (bolt[k].x > -90 && bolt[k + 1].x > -90) {
@@ -645,12 +669,18 @@ static void events_in(i32 y0)
 #endif
 static const char *const BIG = "COLD NEON";
 static struct { i16 x, y; u8 len; u16 a, b; } rn_[72];      /* (len 200, 201: a flake, far or near) */
+static __attribute__((noinline)) void edges(void)      /* for each row, which tiles have the top of something in them (front() here and not above), from the top bit on. Looked for once, when the first snow lies */
+{
+    i32 y, k, i; for (y = 1; y < 240; y++) { const u32 *f = (const u32 *)&city_[y * 240]; u32 m = 0, e; for (k = 0; k < 15; k++) { for (e = 0, i = 0; i < 4; i++, f++) e |= *f & ~f[-60]; if (e & 0x40404040u) m |= 0x8000u >> k; } edge_[y] = (u16)m; if (!(y & 7)) BREATH(); }
+    edge_[0] = 1;
+}
 static void snow_lies(i32 y0)            /* on what is near, wherever something can lie: along the top of it, and on the walkway */
 {
-    const i32 L = S.lie >> 4; i32 y, x, b; if (!L) return;
+    const i32 L = S.lie >> 4; i32 y, x, k; u32 on = 0; if (!L) return; if (!edge_[0]) edges();
+    for (k = 0; k < 15; k++) if (ON(k * 16)) on |= 0x8000u >> k;
     for (y = y0 ? y0 : 1; y < y0 + TH; y++) {
-        const u8 *f = &CATWALK_FRONT[y * 30], *u = f - 30; u16 *const p = &band[(y - y0) * 240]; const i32 d = y > 125 ? deck(y) + 2 : 240;
-        for (b = 0; b < 30; b++) { u32 e = f[b] & ~u[b]; if (e && ON(b * 8)) for (x = b * 8; e; x++, e >>= 1) if (e & 1u) p[x] = add565((u16)dim565(p[x], (u32)(32 - L)), rgb(L * 5, L * 7, L * 9)); }
+        u16 *const p = &band[(y - y0) * 240]; const i32 d = y > 125 ? deck(y) + 2 : 240; u32 t = edge_[y] & on;
+        while (t) { const u8 *f; k = __builtin_clz(t) - 16; t &= ~(0x8000u >> k); f = &city_[y * 240]; for (x = k * 16; x < k * 16 + 16; x++) if (f[x] > 63u && f[x - 240] < 64u) p[x] = add565((u16)dim565(p[x], (u32)(32 - L)), rgb(L * 5, L * 7, L * 9)); }
         for (x = d; x < 240; x++) if (ON(x)) { const i32 a = L - (i32)(h32((u32)(y * 240 + x)) & 7u) - 2; if (a > 0) p[x] = add565((u16)dim565(p[x], (u32)(32 - a)), rgb(a * 3, a * 4, a * 5)); }
     }
 }
@@ -731,7 +761,7 @@ static __attribute__((noinline)) void drawn(void)                  /* one frame,
 {
     static u32 again_; i32 y0, k, n, nr, amt, open, tw = 0, title; u32 up, tt, her, st;
     const u8 *img; u32 she;
-    LAP(-1); if (S.asleep) { nothing(); return; } if (logo()) return; const i32 age = M.age - born; up = M.keys != 0 || M.quiet < CTL * 2; amt = S.rain >> 8; open = age < CTL * 6 ? age * 256 / (CTL * 6) : 256; Pq = age < CTL * 6 / 5 && S.dark < 2500 ? 2 + age * 5 / CTL / 2 * 2 : S.dark < 2500 ? 8 : S.dark < 11000 ? 6 : S.dark < 18000 ? 4 : S.dark < 27000 ? 2 : 0; she = Pq > 0 && !gone_; const i32 wet_ = amt * (256 - S.snw) >> 8, all_ = S.snw ? 8 + (S.snw * 7 >> 5) : 0;
+    LAP(-1); if (S.asleep) { nothing(); return; } if (logo()) return; for (k = 0; k < 15; k++) cband((u32)k); const i32 age = M.age - born; up = M.keys != 0 || M.quiet < CTL * 2; amt = S.rain >> 8; open = age < CTL * 6 ? age * 256 / (CTL * 6) : 256; Pq = age < CTL * 6 / 5 && S.dark < 2500 ? 2 + age * 5 / CTL / 2 * 2 : S.dark < 2500 ? 8 : S.dark < 11000 ? 6 : S.dark < 18000 ? 4 : S.dark < 27000 ? 2 : 0; she = Pq > 0 && !gone_; const i32 wet_ = amt * (256 - S.snw) >> 8, all_ = S.snw ? 8 + (S.snw * 7 >> 5) : 0;
     if (S.stut) tt = F.t - 3u + again_++ % 3u, F.tq = tt * 16u; else { F.tq = F.tm; tt = F.tq >> 4; F.t = tt + 1u; { const i32 d = (i32)pic_dt * (16 + S.tr) / 16; F.tm = d < 0 && F.tm < (u32)-d ? 0 : F.tm + (u32)d; } again_ = 0; }                       /* the sound says itself again, and so does what is seen */
     F.due += steps; if (F.due > 6u) F.due = 6u;
     F.busy = F.lite != 0; { const u32 pg = ui_is(); behind = pg > UI_ALONE && pg != UI_N + 1 + B_GLO && pg != UI_N + 1 + B_REC; } F.lite = she != F.shown ? 0 : !F.lite ? behind || pic_dt > 19u : F.lite == 1 && pic_dt > 24u ? 2 : 0; her = !F.lite; F.shown = (u8)she;                                       /* too much to do for 16 pictures a second: she, who is the most work, is drawn in every other one. The rain and the lights are in all of them */
@@ -775,7 +805,7 @@ static __attribute__((noinline)) void drawn(void)                  /* one frame,
         for (k = 0; k < 225; k++) { was_[k] |= her_[k]; her_[k] = touch[k]; touch[k] = 0; }
     }
     luts(her);
-    const u32 pg_ = ui_is(), read_ = pg_ == UI_ALL || pg_ == UI_USB || (pg_ == UI_NOW && ui.home) || (pg_ > UI_N && PG[pg_ - UI_N - 1u].r[0].q == Q_PICK);      /* (a page full of words stays whole) */
+    const u32 pg_ = ui_is(), read_ = pg_ == UI_ALL || pg_ == UI_USB || pg_ == UI_OWN || (pg_ == UI_NOW && ui.home) || (pg_ > UI_N && PG[pg_ - UI_N - 1u].r[0].q == Q_PICK);      /* (a page full of words stays whole) */
     for (ntear = 0; !read_ && ntear < (S.stut ? (S.fxl & 6u ? prn(6) == 0 : 2u) : S.sur ? prn(3) == 0 : 0u); ntear++) {      /* a strip of the picture slips sideways */
         tear[ntear].row = (i16)(pg_ == UI_ALONE ? prn(15) : pg_ == UI_NOW ? 6 + prn(4) : 4 + prn(4));      /* (not through what there is to read) */ tear[ntear].a = (i16)prn(10); tear[ntear].b = (i16)(tear[ntear].a + 3 + (i32)prn(10)); tear[ntear].by = (i16)(prn(2) ? 3 + prn(12) : 237u - prn(12));
         mark(0, tear[ntear].row * TH, 239, tear[ntear].row * TH + 15);
@@ -805,9 +835,9 @@ static __attribute__((noinline)) void drawn(void)                  /* one frame,
 #endif
     LAP(1); sent = tiles = made = 0;
     for (y0 = 0; y0 < 240; y0 += TH) {
-        const u8 *row = &touch[y0 / TH * 15], *old = &was_[y0 / TH * 15]; u32 any = 0; trow = row; told = old;
+        const u8 *row = &touch[y0 / TH * 15], *old = &was_[y0 / TH * 15]; u32 any = 0; trow = row; told = old; img = &city_[y0 * 240];
         for (k = 0; k < 15; k++) if (row[k] | old[k]) {                 /* the city, where anything is or was */
-            const u8 *c = &(any ? img : (img = cband((u32)y0 / TH)))[k * 16]; u32 *p = (u32 *)&band[k * 16]; i32 j, i; any = 1; made++; if (k & 1) lcd_pump(); else BREATH();
+            const u8 *c = &img[k * 16]; u32 *p = (u32 *)&band[k * 16]; i32 j, i; any = 1; made++; if (k & 1) lcd_pump(); else BREATH();
             if (glows) { const u8 *A = &lm[y0 / TH][k], *C = A + 16; if (A[0] | A[1] | C[0] | C[1]) {       /* her light: which of the eight, two pixels at a time, woven */
                 for (j = 0; j < TH; j++, c += 240, p += 120) { static const u8 W[4] = {0, 8, 12, 4}; i32 l = A[0] * (16 - j) + C[0] * j, r = A[1] * (16 - j) + C[1] * j, st = (r - l) / 8;
                     for (i = 0; i < 8; i++, l += st) { const u16 *a = cpal[((l >> 4) + W[(i & 1) | (j & 1) << 1]) >> 4][(j & 1) << 1]; p[i] = a[c[i * 2]] | (u32)a[128 + c[i * 2 + 1]] << 16; } }
@@ -857,4 +887,6 @@ static __attribute__((noinline)) void drawn(void)                  /* one frame,
 #undef S
 #undef lab
 #undef ui
+#undef own
+#undef oh
 static void picture(void) { picture_of(); drawn(); }

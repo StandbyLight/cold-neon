@@ -114,11 +114,23 @@ def head(P, N, B, REG):                              # the face: only implied, a
         for a in np.linspace(0, .60, 13): add(HEAD, C + RAD * 1.05 * np.array([sg * math.sin(a), 0, math.cos(a)]) + (0, CUT + .012 * (a / .6) ** 2 - C[1], 0) - NECKP, (sg * math.sin(a), 0, math.cos(a)), R.uniform(.5, .85), 4)
 
 
+def four_bytes(F, at):
+    """x, y, z, the direction it looks in and light | group -> a word for each point. Which quarter of the round it looks in (the direction's top two bits) says on which side of its part it is, so x and z need 6 bits and y 7, from the least that part has in
+    that quarter (lo: x, y, z for each of the four); and a part has no more than 32 kinds of light and group (kind, from ka on)"""
+    w, lo, kind, ka = [], [], [], []
+    for a, b in zip(at, at[1:]):
+        p = F[a:b]; az, c = p[:, 3] & 255, p[:, 4] & 255; L = np.array([p[az >> 6 == k][:, :3].min(0) if (az >> 6 == k).any() else [0] * 3 for k in range(4)]); d = p[:, :3] - L[az >> 6]; K = sorted(set(c.tolist())); k = np.searchsorted(K, c)
+        assert d.min() >= 0 and (d.max(0) < (64, 128, 64)).all() and len(K) <= 32, (a, d.max(0), len(K)); v = az | k << 8 | d[:, 1] << 13 | d[:, 0] << 20 | d[:, 2] << 26
+        q = np.stack([L[v >> 6 & 3, 0] + (v >> 20 & 63), L[v >> 6 & 3, 1] + (v >> 13 & 127), L[v >> 6 & 3, 2] + (v >> 26), v & 255, np.array(K)[v >> 8 & 31]], 1); assert (q == np.column_stack([p[:, :3], az, c])).all()      # (and back)
+        w.append(v); lo.append(L.ravel()); ka.append(len(kind)); kind += K
+    return np.concatenate(w), np.concatenate(lo), kind, ka
+
+
 def done(arr, out, eyes):
     rows, at = [], [0]
     for k in range(11):
         A = np.array(pts[k]).reshape(-1, 7); A = A[R.random(len(A)) < np.array([.8, .7, .50, .52, .64, .85, .62, .93])[A[:, 5 + 1].astype(int)]]; A = A[R.permutation(len(A))];      # (as many as there is time for)
         q = np.round(A[:, :3] / U); assert not len(q) or abs(q).max() < 128, k; az = np.round(np.arctan2(A[:, 3], A[:, 4]) / (2 * math.pi) * 256).astype(int) & 255
         rows.append(np.stack([q[:, 0], q[:, 1], q[:, 2], az.astype(np.uint8).astype(np.int8), (np.clip(np.round(A[:, 5] * 15), 1, 15) * 8 + A[:, 6]).astype(int).astype(np.uint8).astype(np.int8)], 1)); at.append(at[-1] + len(A))
-    F = np.concatenate(rows).astype(int); arr("FIG", F, "int8_t"); arr("FAR_AT", at, "uint16_t"); assert max(abs(np.array(v)).max() for v in JOINT.values()) / U < 127; arr("FAR_JOINT", np.round(np.array([JOINT[k] for k in range(11)]) / U).astype(int), "int8_t")
+    F = np.concatenate(rows).astype(int); w, lo, kind, ka = four_bytes(F, at); arr("FIG", w, "uint32_t"); arr("FAR_LO", lo, "int8_t"); arr("FAR_KIND", kind, "uint8_t"); arr("FAR_KA", ka, "uint8_t"); arr("FAR_AT", at, "uint16_t"); assert max(abs(np.array(v)).max() for v in JOINT.values()) / U < 127; arr("FAR_JOINT", np.round(np.array([JOINT[k] for k in range(11)]) / U).astype(int), "int8_t")
     e = (eyes - NECKP) / U; out.append(f"#define FIG_N {len(F)}\n#define FAR_PARTS 11\n#define EYE_Y {round(e[1])}\n#define EYE_Z {round(e[2])}\n#define EYE_X {round(.030 / U)}"); return F

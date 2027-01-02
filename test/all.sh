@@ -11,4 +11,7 @@ wait
 python3 test/steps.py build/n?.raw build/play.raw build/max.raw
 python3 test/listen.py build/n1.raw build/n3.raw build/n5.raw build/play.raw build/max.raw
 grep -oE "[a-z_]+\.c:[0-9]+:[0-9]+: runtime error.*|ERROR: Addr.*" build/san.txt | sort | uniq -c | sort -rn | head -12; tail -1 build/san.txt
+for t in level frozen give gear hands wrongbit; do gcc -O2 -w -fwrapv -o build/$t test/$t.c -lm && ./build/$t | grep -E "FAIL|wrong" & done; gcc -O2 -w -fwrapv -pthread -o build/usbpage test/usbpage.c -lm && ./build/usbpage | grep -E "FAIL|wrong"; gcc -O1 -w -fsanitize=undefined,address -Ifelucca/hal -Ifelucca/bsp/chip -o build/jack test/jack.c && ./build/jack | grep -E "FAIL|wrong"; wait
+gcc -O1 -w -fwrapv -fsanitize=undefined,address -o build/tapes test/tapes.c -lm && ASAN_OPTIONS=detect_leaks=0 ./build/tapes | grep -E "FAIL|NOT"
+gcc -O2 -w -fwrapv -o build/stands test/stands.c -lm && ./build/stands | grep -E "FAIL|wrong"; sh test/heals.sh | grep -E "LOUD|QUIET|STOP|wrong"; sh test/days.sh | grep -E "FAIL|wrong"
 [ -d build/docs ] && python3 test/docs.py; true

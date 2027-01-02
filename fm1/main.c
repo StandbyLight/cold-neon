@@ -99,7 +99,7 @@ static void hands(void)                  /* what they did since the last time */
     if (midi_usb_lost) { midi_usb_lost = 0; if (cable || mi_r != mi_w) { mi_r = mi_w; cable = 0; box_midi(0xB0, 123, 0); RING_PUBLISH(); } }                                     /* (a keyboard that was plugged into the box: the same) */
     if (now != notes) { notes = now; box_keys(now); }
     for (k = 0; k < 7; k++) { i32 n = fm1_enc_take(ENC[k]); if (n) box_knob(k, clampi(n, -8, 8)); }
-    for (k = 0; k < 16 && mi_r != mi_w; k++) { const u32 p = midi_in_q[mi_r % MQ]; cable |= midi_in_source[mi_r % MQ] != 2u; RING_PUBLISH(); mi_r++; box_midi(p >> 8 & 255u, p >> 16 & 127u, p >> 24 & 127u); }
+    for (k = 0; k < 16 && mi_r != mi_w; k++) { const u32 p = midi_in_q[mi_r % MQ]; midi_at = midi_in_source[mi_r % MQ]; cable |= midi_at != 2u; RING_PUBLISH(); mi_r++; box_midi(p >> 8 & 255u, p >> 16 & 127u, p >> 24 & 127u); }
 }
 void fm1_alnk0_irq(void)
 {
@@ -110,12 +110,12 @@ void fm1_alnk0_irq(void)
     while (p & FM1_AUDIO_HALF) {
         st.t0 = t0; fm1_audio_ack_half(); bad = 0;
         const u32 half = fm1_audio_free_half(); int32_t *o = &abuf[half * 2u * HALF];
-        if (mute) { for (n = 0; n < 2 * HALF; n++) o[n] = 0; BLOCK_DONE(); }
+        if (mute) { if (mi_r != mi_w) midi_in_overflow = 1, mi_r = mi_w; for (n = 0; n < 2 * HALF; n++) o[n] = 0; BLOCK_DONE(); }
         else {
             hands(); uac_render_start(); ext = (u32)cable_take(o, HALF);      /* (what the computer plays, for all of the half: it waits where the sound that is made of it will go) */
             for (b = 0; b < HALF / BLK; b++) {
                 ext_in = ext ? o : 0; ext_out = uac.feed ? recb : 0; box_block(blk); if (ext_out) uac_tap(recb, BLK); for (n = 0; n < BLK * 2; n++) *o++ = (int32_t)blk[n] << 7;
-                BLOCK_DONE(); if (fm1_ticks() - at > HALF_T + b * (HALF_T / (HALF / BLK))) bad = 1;
+                BLOCK_DONE(); if ((i32)(fm1_ticks() - at) > (i32)(HALF_T + b * (HALF_T / (HALF / BLK)))) bad = 1;
             }
             for (n = 0; n < 14; n++) fm1_led_lv[BTN[n]] = lv[n];
             for (n = 14; n < LV_N; n++) fm1_led_lv[n] = lv[n];
@@ -130,7 +130,7 @@ void fm1_alnk0_irq(void)
             if ((c >= 95u || owe >= 104u) && (!lasting || hot >= 17u)) shed(owe >= 104u ? 3u : 1u); }
         p = fm1_audio_pending(); if (!(p & FM1_AUDIO_HALF)) break;
         fm1_audio_ack_aux(p); t0 = fm1_ticks(); at += HALF_T;                 /* the next one is due already */
-        if (t0 - at > HALF_T * 9u / 10u) { fm1_audio_ack_half(); st.late++; break; }      /* no hope for that one; and the rest of the program has to come to its turn */
+        if ((i32)(t0 - at) > (i32)(HALF_T * 9u / 10u)) { fm1_audio_ack_half(); st.late++; break; }      /* no hope for that one; and the rest of the program has to come to its turn. (Signed: it may begin a little before it is due by this clock, by what the interrupt had to wait the first time; up to 1.0.3 that one was left out, a click) */
     }
     in_audio = 0; hush = 0; fm1_cpu1_sync(); laps.isr += fm1_ticks() - in_;
 }
@@ -200,6 +200,7 @@ static void port(u32 now)
 {
     static u8 was; static u32 seen; const char *s; u32 k, c; const u8 w = usb_want;
     if (w != was) { was = w; usb_is = UB_LOOKS; usb_host_switch(w); }
+    if (!w || uh.run) uh.t_ms = now; if (!w || uh.run || (i32)(now - uh.retry_ms) > 0) uh.retry_ms = now;      /* (they stand still while nothing is looked for, and a time more than 24 days ago counts as one to come: no keyboard was found until day 49) */
     usb_host_task(now); if (!w) { (void)usb_host_message(); return; }
     switch (usb_host_message()) {
     case UH_MSG_MIDI: for (s = usb_host_name(), k = 0; k < 22 && s[k]; k++) { c = (u8)s[k]; usb_who[k] = (char)(c >= 'a' && c <= 'z' ? c - 32u : c == '_' ? '-' : c); } while (k && usb_who[k - 1] == ' ') k--; usb_who[k] = 0; if (!k) u_s(usb_who, "NO NAME"); usb_is = UB_KEYS; usb_say = 1; break;
@@ -242,10 +243,20 @@ static void fm1_fault(const fm1_crash_t *c)      /* say where, and start again *
  * '0' '1' '2' '3' '4': 60, 30, 20, 15, 12 MHz for it, 'd' who draws, 'q' when the picture waits for the sound, 'n' when a note is taken away: until it is switched off. 'h' how long the blocks of sound took */
 static void put(char c) { if (!cdc.dtr || co_w - co_r >= CO_N) return; cdc_out[co_w % CO_N] = (uint8_t)c; RING_PUBLISH(); co_w++; }
 static void puts_(const char *s) { while (*s) put(*s++); }
+/* the chip's two supplies. The boot loader leaves them at levels 3 and 11, 1.40 and 1.26 V; with both cores at work some FM-1s then read their memory wrong, a bit here and there: a crash, a click or a loud noise, on one unit and never on the next
+ * (fm1-x0x's issues 10 and 21, felucca-bsp's fm1_sys.h). So up to 7 and 15, 1.60 and 1.38 V, as M-VAVE's own firmware V15 does when it starts, at the same speed. Before the second core starts, with no interrupt on yet; three tries, and rails[] says what came of it */
+static u8 rails[4];
+static void supply(void)
+{
+    u32 k; rails[0] = (u8)fm1_vdc14(); rails[1] = (u8)fm1_sysvdd();
+    for (k = 0; k < 3u; k++) { fm1_vdc14_raise(7u); fm1_sysvdd_raise(15u); if (fm1_vdc14() == 7u && fm1_sysvdd() == 15u) break; }
+    rails[2] = (u8)fm1_vdc14(); rails[3] = (u8)fm1_sysvdd();
+}
 static void console(void)
 {
+    static char was, was2; char c;
     while (ci_r != ci_w) {
-        const char c = (char)cdc_in[ci_r % CI_N]; ci_r++;
+        const u32 p_ = was == '=' && was2 == '='; was2 = was; was = c = (char)cdc_in[ci_r % CI_N]; ci_r++; if (((c >= '0' && c <= '4') || c == 'd' || c == 'q' || c == 'n') && !p_) continue;      /* (what changes something wants == before it: there are programs that ask every serial port whether it is a modem or a printer, and a modem's settings have a = in them) */
         if (c == 'p') { figures(); puts_(s1); puts_("; "); puts_(s2); puts_("; "); puts_(s3); puts_(fm1_cpu1_on ? whole ? "; TWO CORES" : "; TWO CORES, HALF AND HALF" : "; ONE CORE, WHY "); if (fm1_cpu1_on) { char t[12]; puts_(", STACK "); num(t, fm1_cpu1_stack_used()); puts_(t); puts_(" OF 4096"); } if (!fm1_cpu1_on) { char t[12]; num(t, fm1_cpu1_gave_up); puts_(t); } puts_("\r\n"); st.max_us = 0; }
         if (c >= '0' && c <= '4') { drawn_out(); lcd_speed((u32)(c - '0')); again(); }
         if (c == 'd') { drawn_out(); whole ^= 1u; puts_(whole ? "SECOND CORE: ALL OF THE PICTURE\r\n" : "SECOND CORE: HALF OF THE FIGURE\r\n"); }
@@ -255,6 +266,7 @@ static void console(void)
         if (c == 'n') { lasting ^= 1u; puts_(lasting ? "NOTES GO: WHERE IT LASTS\r\n" : "NOTES GO: AT ONCE\r\n"); }
         if (c == 'h') { u32 k; char t[12]; puts_("BLOCKS UNDER 60 70 80 85 90 95 100 % AND OVER:"); for (k = 0; k < 8; k++) { puts_(" "); num(t, st.h[k]); puts_(t); st.h[k] = 0; } puts_("; THE PICTURE WAITED "); num(t, held_ / FM1_TICKS_PER_US / 1000u); held_ = 0; puts_(t); puts_(" MS\r\n"); }
         if (c == 'v') puts_("COLD NEON " VERSION_ "\r\n");
+        if (c == 'u') { u32 k; char t[12]; const u32 f = irq_save(), a = fm1_vdc14(), b = fm1_sysvdd(); irq_restore(f); puts_("SUPPLY"); for (k = 0; k < 6u; k++) { puts_(k == 0 ? " FOUND " : k == 2u ? ", SET " : k == 4u ? ", NOW " : "/"); num(t, k < 4u ? rails[k] : k == 4u ? a : b); puts_(t); } puts_("\r\n"); }
         if (c == 'w') { u32 l, k; for (l = 0; l < 2; l++) { char t[12]; puts_(l ? "LIGHT" : "FULL"); for (k = 0; k < 9; k++) { puts_(" "); num(t, laps.w[l][k] / (laps.n[l] | !laps.n[l]) / FM1_TICKS_PER_US); puts_(t); laps.w[l][k] = 0; } puts_(" US, "); num(t, laps.n[l]); puts_(t); puts_(" OF THEM\r\n"); laps.n[l] = 0; } lcd_waited = 0; }
         if (c == 'c') { if (fm1_crash.magic != FM1_CRASH_MAGIC) puts_("no crash\r\n"); else { char h[9]; hexs(h, fm1_crash.pc); puts_("pc "); puts_(h); hexs(h, fm1_crash.rets); puts_(" rets "); puts_(h); hexs(h, fm1_crash.emu); puts_(" emu "); puts_(h); hexs(h, fm1_crash.sp); puts_(" sp "); puts_(h); puts_("\r\n"); } }
     }
@@ -279,11 +291,11 @@ static void box_runs(void)
         battery(now);
         ota_service();
         if (usb.ota_req) { usb.ota_req = 0; drawn_out(); lcd_flush(); mute = 1; if (flash_ok) ota_session(); mute = 0; again(); }         /* it comes back only if nothing came of it */
-        if (usb.uboot_req) { fm1_audio_stop(); words("UPDATE MODE", 0, 0, 0, -1, 0); leave(); fm1_enter_uboot(); }
-        /* OCT- and OCT+ held: for two seconds nothing, then how hard it works and how long is left, after five the FM-1's own update mode: the way out when nothing else goes */
+        if (usb.uboot_req) { fm1_audio_stop(); words("RESCUE MODE", "TO LEAVE: UNPLUG THE CABLE,", "THEN SWITCH OFF AND ON", 0, -1, 0); leave(); fm1_enter_uboot(); }
+        /* OCT- and OCT+ held: for two seconds nothing, then how hard it works and how long is left, after five the chip's rescue mode, for a repair program: no install page finds the FM-1 in it (up to 1.0.3 the screen called it UPDATE MODE) */
         if ((bx.btn & oo) != oo) { if (left) { left = 0; drawn_out(); again(); } both_t = now; }
-        else if (now - both_t > 5000u) { fm1_audio_stop(); words("UPDATE MODE", "PLUG IT INTO A COMPUTER", 0, 0, -1, 0); leave(); fm1_enter_uboot(); }
-        else if (now - both_t > 2000u) { const u32 l = (5999u - (now - both_t)) / 1000u; if (l != left) { char t[24]; left = l; figures(); num(u_s(t, "UPDATE MODE IN "), l); words(t, s1, s2, s3, -1, 0); } }
+        else if (now - both_t > 5000u) { fm1_audio_stop(); words("RESCUE MODE", "TO LEAVE: UNPLUG THE CABLE,", "THEN SWITCH OFF AND ON", 0, -1, 0); leave(); fm1_enter_uboot(); }
+        else if (now - both_t > 2000u) { const u32 l = (5999u - (now - both_t)) / 1000u; if (l != left) { char t[24]; left = l; figures(); num(u_s(t, "RESCUE MODE IN "), l); words(t, s1, s2, s3, -1, 0); } }
         if (!drawing() && !left && ms_ - last >= 40u) { static u32 over; const u32 is = ms_, d = (is - last) * 16u + over; pic_dt = d / 50u; over = d % 50u; if (pic_dt > 96u) pic_dt = 96u; last = is; draw(); n++; }      /* 25 a second at most */
         if (!left) lamp(!S.asleep);
         lcd_pump();
@@ -303,5 +315,5 @@ void fm1_cstart(void)
     for (s = _data_load, d = _data_start; d < _data_end; s++, d++) *d = *s;
     for (s = _rt_load, d = _rt_start; d < _rt_end; s++, d++) *d = *s;
     fm1_guard_enable(FM1_GUARD_STACK | FM1_GUARD_WRITE | FM1_GUARD_BUS | FM1_GUARD_PC);
-    box_runs(); for (;;) ;
+    supply(); box_runs(); for (;;) ;
 }

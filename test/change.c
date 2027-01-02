@@ -30,5 +30,22 @@ int main(void)
         }
         if (two > one * 1.7 + 1) bad++, printf("  FAIL %s struck twice at once: an edge, %.1f beside %.1f\n", INST[e], two, one); else printf("  ok   %s: %.1f, once %.1f\n", INST[e], two, one);
     }
+    for (e = 0; e < 8; e++) {                                         /* CHORD SOUND is heard at once: beside the next chord brought by hand, which is as much of a change. One click, and seven as fast as they come */
+        double next = 0, one = 0, fast = 0;
+        for (s = 1; s < 5; s++) for (r = 0; r < 3; r++) {
+            web_dm_seed(s * 7919u); web_boot(); vol_set(4, -100); move_to(e, 100); tick_(CTL * 12, 0); most = 0;
+            for (k = 0; k < 10; k++) { u32 q; if (!r) next_chord(500); else if (r == 1) s_turn(S_PADS, 1); else for (q = 0; q < 7; q++) { s_turn(S_PADS, 1); tick_(4, 1); } vol_set(4, -100); tick_(CTL * 9 / 10, 1); }
+            if (!r) { if (most > next) next = most; } else if (r == 1) { if (most > one) one = most; } else if (most > fast) fast = most;
+        }
+        if (one > next * 1.7 + 1 || fast > next * 1.7 + 1) bad++, printf("  FAIL CHORD SOUND in %s: an edge, %.1f and %.1f beside %.1f\n", MV[e].name, one, fast, next); else printf("  ok   CHORD SOUND in %s: %.1f, fast %.1f, a chord by hand %.1f\n", MV[e].name, one, fast, next);
+    }
+    for (e = 0; e < 8; e++) {                                         /* every chord on an instrument of its own, beside all of them on the song's: brought by hand, by the lowest keys as fast as they come, and by themselves. No edge, and no hole */
+        double m[2][3] = {{0}}, low[2] = {1e9, 1e9}, sum[2] = {0};
+        for (s = 1; s < 4; s++) for (r = 0; r < 2; r++) {
+            u32 q, w; web_dm_seed(s * 7919u); web_boot(); vol_set(4, -100); move_to(e, 100); tick_(CTL * 3, 0); own_on(1); if (r) for (k = 0; k < 4; k++) own.o[k].s = (u8)(1 + (k + s) % (PADS - 1)); own_set(); tick_(CTL * 9, 0);
+            for (w = 0; w < 3; w++) { most = 0; for (k = 0; k < (w == 1 ? 24 : 8); k++) { vol_set(4, -100); if (w == 0) next_chord(500), tick_(CTL * 9 / 10, 1); else if (w == 1) box_keys(1u << (k * 3 % 4)), tick_(CTL / 9, 1); else { double lo = 1e9; next_chord(3000); for (q = 0; q < 40; q++) { double en = 0; u32 b, i; for (b = 0; b < CTL / 10; b++) { tick_(1, 1); for (i = 0; i < V_LEAD; i++) if (vv[i].on) en += (double)vv[i].e / (1 << 20); } en /= CTL / 10; sum[r] += en; if (en < lo) lo = en; } if (lo < low[r]) low[r] = lo; } } box_keys(0); if (most > m[r][w]) m[r][w] = most; }
+        }
+        { u32 w, f = 0; for (w = 0; w < 3; w++) f |= m[1][w] > m[0][w] * 1.7 + 1; bad += f; printf("  %s own instruments in %s: by hand %.1f (%.1f), fast %.1f (%.1f), by themselves %.1f (%.1f); voices at the lowest %.2f (%.2f), on average %.2f (%.2f)\n", f ? "FAIL" : "ok  ", MV[e].name, m[1][0], m[0][0], m[1][1], m[0][1], m[1][2], m[0][2], low[1], low[0], sum[1] / 960, sum[0] / 960); }
+    }
     printf("changed while it is on: %u wrong\n", bad); return bad != 0;
 }

@@ -11,7 +11,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 FEL = HERE / "felucca"
 OUT = HERE / "build/fm1"
-VERSION, IDENT = "1.0.3", "FM-1_26536366"                                        # (COLD NEON on a telephone's keys; the same for every version. Up to 0.29.4 it was FM-1_951, which others use too)
+VERSION, IDENT = "1.1.0", "FM-1_26536366"                                        # (COLD NEON on a telephone's keys; the same for every version. Up to 0.29.4 it was FM-1_951, which others use too)
 OTA_SHA = "d957155be01e43fd"                                                   # the loader that has installed on a real FM-1
 XIP, RAM0, RAM1 = 0x02000120, 0x01C08000, 0x01C74000
 C1_STACK = 4096                                                                # the second core's: it draws the picture (the lowest 256 bytes are its guard)
@@ -30,7 +30,7 @@ def main():
     OUT.mkdir(parents=True)
     log = sh(f"""T=/opt/jieli/toolchain; CC="$T/pi32v2/bin/clang -target pi32v2"; O=build/fm1
 $CC -c /bsp/chip/crt0.S -o $O/crt0.o; $CC -c /bsp/chip/fm1_vec.S -o $O/vec.o; $CC -c /bsp/chip/fm1_isr.S -o $O/isr.o; $CC -DFM1_CPU1_USTACK_BYTES={C1_STACK} -c /bsp/chip/fm1_cpu1.S -o $O/cpu1.o
-$CC -Os -ffunction-sections -fno-builtin -fwrapv -Wall -Wno-unused-function -Wno-empty-body -Wno-parentheses -Wno-dangling-else -DFM1_CPU1_USTACK_BYTES={C1_STACK} -DFELUCCA_ID='"{IDENT}"' -DVERSION_='"{VERSION}"' -DFELUCCA_USB_PRODUCT='"COLD NEON FM-1"' -DFELUCCA_USB_MANUFACTURER='"Standby Light"' -I/bsp/chip -I/bsp/boards/fm1 -c fm1/main.c -o $O/main.o
+$CC -Os -ffunction-sections -fno-builtin -fwrapv -Wall -Wno-unused-function -Wno-empty-body -Wno-parentheses -Wno-dangling-else -DFM1_CPU1_USTACK_BYTES={C1_STACK} -DFELUCCA_ID='"{IDENT}"' -DVERSION_='"{VERSION}"' -DFELUCCA_USB_PRODUCT='"COLD NEON FM-1"' -DFELUCCA_USB_MANUFACTURER='"Standby Light"' -Ifelucca/hal -I/bsp/chip -I/bsp/boards/fm1 -c fm1/main.c -o $O/main.o
 $T/pi32v2/bin/ld -T fm1/app.ld $O/crt0.o $O/vec.o $O/isr.o $O/cpu1.o $O/main.o -o $O/app.elf
 for s in text data ram_text; do $T/common/bin/objcopy -O binary -j .$s $O/app.elf $O/$s.bin; done
 $T/common/bin/objdump -t $O/app.elf > $O/app.sym; $T/common/bin/objdump -d $O/app.elf > $O/app.dis; $T/common/bin/objdump -d -j .ram_text $O/app.elf > $O/rt.dis""")

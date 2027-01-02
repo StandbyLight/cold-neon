@@ -121,8 +121,9 @@ static void w_more(void)                 /* the key, and what comes after it: ho
 }
 static void w_chord(void)                /* the chord there is: a house as long as it stays, a window for every second */
 {
-    const i32 sec = M.len / CTL, X = 1440, H = 640, st = sec > 48 ? 4 : sec > 24 ? 2 : 1, now = clampi(M.t * 256 / (M.len | 1), 0, 256) * (X * 2) / 256 - X; i32 k; w_cam(-3000, 3600, 330, 120, 132, 290);
-    w_house(0, 0, X, 256, H, -1, 0, 30, 0); for (k = st; k <= sec; k += st) { const i32 x = k * CTL / 8 * 256 / (M.len / 8 | 1) * (X * 2) / 256 - X; if (x < X - 20) { const u32 a = x < now ? 22 : 7; w_l(W3(x, 90, -256), W3(x, H - 90, -256), a); } }
+    i32 k, t = M.t, len = M.len, st = 1; while (len > 1 << 22) t >>= 1, len >>= 1;      /* (the band is off, and it has been the same chord for hours) */
+    const i32 sec = len / CTL, X = 1440, H = 640, now = clampi(t * 256 / (len | 1), 0, 256) * (X * 2) / 256 - X; while (sec > 24 * st) st *= 2; w_cam(-3000, 3600, 330, 120, 132, 290);
+    w_house(0, 0, X, 256, H, -1, 0, 30, 0); for (k = st; k <= sec; k += st) { const i32 x = k * CTL / 8 * 256 / (len / 8 | 1) * (X * 2) / 256 - X; if (x < X - 20) { const u32 a = x < now ? 22 : 7; w_l(W3(x, 90, -256), W3(x, H - 90, -256), a); } }
     w_l(W3(now, 0, -256), W3(now, H, -256), W_RED | 32u); w_l(W3(now, H, -256), W3(now, H, 256), W_RED | 32u); w_ground(104, 52, 26);
 }
 static void w_tune(void)                 /* the tune: a house for every note, as high as it is, as wide as it is long. The one that is said is lit. Kept, there is a line round them */
